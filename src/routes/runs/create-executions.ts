@@ -1,0 +1,72 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import { eq } from 'drizzle-orm';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { db } from '../../db/client.js';
+import { runs, testExecutions } from '../../db/schema/index.js';
+import { apiError, ApiErrorSchema } from '../../lib/errors.js';
+import { requireIngestKey } from '../../middleware/require-ingest-key.js';
+import { keyAllowsProject } from '../../services/secret-keys.js';
+import type { AppEnv } from '../../lib/types.js';
+import { CreateExecutionsBody, OkResponse } from './schemas.js';
+
+const createExecutionsRoute = createRoute({
+  method: 'post',
+  path: '/v1/runs/{id}/executions',
+  operationId: 'createExecutions',
+  tags: ['runs'],
+  summary: 'Append a batch of test executions to a run',
+  middleware: [requireIngestKey] as const,
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+    body: { content: { 'application/json': { schema: CreateExecutionsBody } } },
+  },
+  responses: {
+    200: { content: { 'application/json': { schema: OkResponse } }, description: 'OK' },
+    401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Invalid or missing API key' },
+    404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Run not found' },
+  },
+});
+
+export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(createExecutionsRoute, async (c) => {
+    const { id: runId } = c.req.valid('param');
+    const { executions } = c.req.valid('json');
+    const key = c.get('secretKey');
+
+    const run = await db.query.runs.findFirst({
+      where: eq(runs.id, runId),
+      with: { project: true },
+    });
+    // Missing run, or a run this key isn't scoped to → same 404 (anti-enumeration).
+    if (!run || !keyAllowsProject(key, run.project)) {
+      return c.json(apiError('RUN_NOT_FOUND'), 404);
+    }
+
+    if (executions.length > 0) {
+      // Client-provided ids are the PK; onConflictDoNothing makes a retried
+      // batch idempotent. (Rename-stitching across runs is computed read-side
+      // later by grouping on test_id, falling back to file+title_path.)
+      await db
+        .insert(testExecutions)
+        .values(
+          executions.map((e) => ({
+            id: e.id,
+            runId,
+            testId: e.testId,
+            title: e.title,
+            titlePath: e.titlePath,
+            file: e.file,
+            projectName: e.projectName,
+            status: e.status,
+            durationMs: e.durationMs,
+            retry: e.retry,
+            errorMessage: e.errorMessage,
+            startedAt: new Date(e.startedAt),
+          })),
+        )
+        .onConflictDoNothing();
+    }
+
+    return c.json({ ok: true as const }, 200);
+  });
+}

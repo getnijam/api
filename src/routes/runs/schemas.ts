@@ -1,0 +1,231 @@
+import { z } from '@hono/zod-openapi';
+import type { Run } from '../../db/schema/index.js';
+
+// ---- Request bodies (match the reporter's payload shapes) ----
+
+export const CreateRunBody = z
+  .object({
+    projectId: z.string().uuid(),
+    environment: z.string().optional(),
+    startedAt: z.string().datetime(),
+    commitSha: z.string().optional(),
+    branch: z.string().optional(),
+    prNumber: z.number().int().optional(),
+    repository: z.string().optional(),
+    authorEmail: z.string().optional(),
+    authorName: z.string().optional(),
+    ciProvider: z.string().optional(),
+    ciRunId: z.string().optional(),
+    ciRunUrl: z.string().optional(),
+  })
+  .openapi('CreateRunBody');
+
+export const RunStatsBody = z.object({
+  total: z.number().int(),
+  passed: z.number().int(),
+  failed: z.number().int(),
+  skipped: z.number().int(),
+  flaky: z.number().int(),
+});
+
+export const FinalizeRunBody = z
+  .object({
+    status: z.enum(['passed', 'failed', 'timedout', 'interrupted']),
+    finishedAt: z.string().datetime(),
+    stats: RunStatsBody,
+  })
+  .openapi('FinalizeRunBody');
+
+const ExecutionInput = z.object({
+  id: z.string().uuid(),
+  testId: z.string(),
+  title: z.string(),
+  titlePath: z.array(z.string()),
+  file: z.string(),
+  projectName: z.string().optional(),
+  status: z.enum(['passed', 'failed', 'timedOut', 'skipped', 'interrupted']),
+  durationMs: z.number().int(),
+  retry: z.number().int(),
+  errorMessage: z.string().optional(),
+  startedAt: z.string().datetime(),
+});
+
+export const CreateExecutionsBody = z
+  .object({
+    executions: z.array(ExecutionInput).max(500),
+  })
+  .openapi('CreateExecutionsBody');
+
+// ---- Responses ----
+
+export const RunCreatedResponse = z.object({ id: z.string().uuid() }).openapi('RunCreatedResponse');
+export const OkResponse = z.object({ ok: z.literal(true) }).openapi('OkResponse');
+
+export const ArtifactKind = z.enum(['trace', 'screenshot', 'video']);
+
+export const ArtifactUploadedResponse = z
+  .object({
+    id: z.string().uuid(),
+    kind: ArtifactKind,
+    sizeBytes: z.number().int(),
+  })
+  .openapi('ArtifactUploadedResponse');
+
+export const RunStats = RunStatsBody.nullable();
+
+export const RunSummary = z
+  .object({
+    id: z.string().uuid(),
+    projectId: z.string().uuid(),
+    projectName: z.string(),
+    status: z.string(),
+    environment: z.string().nullable(),
+    commitSha: z.string().nullable(),
+    branch: z.string().nullable(),
+    prNumber: z.number().int().nullable(),
+    repository: z.string().nullable(),
+    authorEmail: z.string().nullable(),
+    authorName: z.string().nullable(),
+    ciProvider: z.string().nullable(),
+    ciRunId: z.string().nullable(),
+    ciRunUrl: z.string().nullable(),
+    startedAt: z.string().datetime(),
+    finishedAt: z.string().datetime().nullable(),
+    stats: RunStats,
+    createdAt: z.string().datetime(),
+  })
+  .openapi('RunSummary');
+
+export const RunListResponse = z
+  .object({
+    runs: z.array(RunSummary),
+    total: z.number().int(),
+    page: z.number().int(),
+    pageSize: z.number().int(),
+    totalPages: z.number().int(),
+  })
+  .openapi('RunListResponse');
+
+/** Distinct branches + authors across a project's runs, for the filter selects. */
+export const RunFiltersResponse = z
+  .object({
+    branches: z.array(z.string()),
+    users: z.array(z.object({ email: z.string(), name: z.string().nullable() })),
+  })
+  .openapi('RunFiltersResponse');
+
+/** Status filter is a partition over (status, statFlaky). */
+export const RunStatusFilter = z.enum(['all', 'passed', 'failed', 'flaky']);
+
+export const RunFileSummary = z
+  .object({
+    file: z.string(),
+    total: z.number().int(),
+    passed: z.number().int(),
+    failed: z.number().int(),
+    flaky: z.number().int(),
+    skipped: z.number().int(),
+  })
+  .openapi('RunFileSummary');
+
+export const RunAggregate = z
+  .object({
+    total: z.number().int(),
+    passed: z.number().int(),
+    failed: z.number().int(),
+    flaky: z.number().int(),
+    skipped: z.number().int(),
+    durationSec: z.number().nullable(),
+  })
+  .openapi('RunAggregate');
+
+export const RunDetailResponse = z
+  .object({
+    run: RunSummary,
+    summary: RunAggregate,
+    files: z.array(RunFileSummary),
+  })
+  .openapi('RunDetailResponse');
+
+// ---- File detail (tests → attempts → artifacts) ----
+
+export const ArtifactSummary = z
+  .object({
+    id: z.string().uuid(),
+    kind: ArtifactKind,
+    contentType: z.string(),
+    sizeBytes: z.number().int(),
+    name: z.string().nullable(),
+    /**
+     * Presigned R2 URL for media rendered inline (screenshot/video). Null for a
+     * trace — its short-lived URL is minted on demand via `GET /v1/attachments/{id}/url`
+     * (opened in the Playwright trace viewer), never prefetched.
+     */
+    url: z.string().nullable(),
+  })
+  .openapi('ArtifactSummary');
+
+export const AttemptSummary = z
+  .object({
+    id: z.string().uuid(),
+    retry: z.number().int(),
+    status: z.string(),
+    durationMs: z.number().int(),
+    errorMessage: z.string().nullable(),
+    startedAt: z.string().datetime(),
+    artifacts: z.array(ArtifactSummary),
+  })
+  .openapi('AttemptSummary');
+
+export const TestCase = z
+  .object({
+    testId: z.string(),
+    title: z.string(),
+    titlePath: z.array(z.string()),
+    status: z.enum(['passed', 'failed', 'flaky', 'skipped']),
+    attempts: z.array(AttemptSummary),
+  })
+  .openapi('TestCase');
+
+export const RunFileTestsResponse = z
+  .object({ file: z.string(), tests: z.array(TestCase) })
+  .openapi('RunFileTestsResponse');
+
+/** A freshly-minted, short-lived (15 min) presigned URL for one artifact. */
+export const ArtifactUrlResponse = z.object({ url: z.string() }).openapi('ArtifactUrlResponse');
+
+// ---- Serializers (DB row -> response shape) ----
+
+export function serializeRun(run: Run, projectName: string): z.infer<typeof RunSummary> {
+  const stats =
+    run.statTotal === null
+      ? null
+      : {
+          total: run.statTotal,
+          passed: run.statPassed ?? 0,
+          failed: run.statFailed ?? 0,
+          skipped: run.statSkipped ?? 0,
+          flaky: run.statFlaky ?? 0,
+        };
+  return {
+    id: run.id,
+    projectId: run.projectId,
+    projectName,
+    status: run.status,
+    environment: run.environment,
+    commitSha: run.commitSha,
+    branch: run.branch,
+    prNumber: run.prNumber,
+    repository: run.repository,
+    authorEmail: run.authorEmail,
+    authorName: run.authorName,
+    ciProvider: run.ciProvider,
+    ciRunId: run.ciRunId,
+    ciRunUrl: run.ciRunUrl,
+    startedAt: run.startedAt.toISOString(),
+    finishedAt: run.finishedAt ? run.finishedAt.toISOString() : null,
+    stats,
+    createdAt: run.createdAt.toISOString(),
+  };
+}
+

@@ -1,0 +1,37 @@
+import { rateLimiter } from 'hono-rate-limiter';
+import type { Context } from 'hono';
+import { apiError } from '../lib/errors.js';
+
+const ipKey = (c: Context): string =>
+  c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for') ?? 'unknown';
+
+const limited = (message?: string) => (c: Context) =>
+  c.json(apiError('RATE_LIMITED', message ? { message } : {}), 429);
+
+export const signupLimit = rateLimiter({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  limit: 5,
+  keyGenerator: (c) => `signup:${ipKey(c)}`,
+  handler: limited(),
+});
+
+export const loginLimit = rateLimiter({
+  windowMs: 5 * 60 * 1000, // 5 minutes
+  limit: 10,
+  keyGenerator: (c) => `login:${ipKey(c)}`,
+  handler: limited(),
+});
+
+export const resendLimit = rateLimiter({
+  windowMs: 60 * 1000, // 1 minute
+  limit: 1,
+  keyGenerator: (c) => `resend:${ipKey(c)}`,
+  handler: limited('Please wait a minute before requesting another verification email.'),
+});
+
+export const forgotPasswordLimit = rateLimiter({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  limit: 5,
+  keyGenerator: (c) => `forgot:${ipKey(c)}`,
+  handler: limited(),
+});

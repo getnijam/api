@@ -1,0 +1,50 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { db } from '../../db/client.js';
+import { projects } from '../../db/schema/index.js';
+import { ApiErrorSchema } from '../../lib/errors.js';
+import { requireAuth } from '../../middleware/require-auth.js';
+import { assertOrgMember } from '../../services/org.js';
+import type { AppEnv } from '../../lib/types.js';
+import { CreateProjectBody, ProjectSummary, serializeProject } from './schemas.js';
+
+const createProjectRoute = createRoute({
+  method: 'post',
+  path: '/v1/orgs/{orgId}/projects',
+  operationId: 'createProject',
+  tags: ['projects'],
+  summary: 'Create a project in an organization the current user belongs to',
+  middleware: [requireAuth] as const,
+  request: {
+    params: z.object({ orgId: z.string().uuid() }),
+    body: { content: { 'application/json': { schema: CreateProjectBody } } },
+  },
+  responses: {
+    201: { content: { 'application/json': { schema: ProjectSummary } }, description: 'Created' },
+    401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Org not found' },
+  },
+});
+
+export function registerCreateProject(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(createProjectRoute, async (c) => {
+    const { orgId } = c.req.valid('param');
+    const body = c.req.valid('json');
+    await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
+
+    const [project] = await db
+      .insert(projects)
+      .values({
+        orgId,
+        name: body.name,
+        description: body.description,
+        repositoryUrl: body.repositoryUrl,
+        defaultBranch: body.defaultBranch,
+        icon: body.icon,
+        color: body.color,
+      })
+      .returning();
+
+    return c.json(serializeProject(project!), 201);
+  });
+}

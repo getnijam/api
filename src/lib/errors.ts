@@ -1,0 +1,167 @@
+import { z } from '@hono/zod-openapi';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+
+export const ErrorCodes = {
+  // Validation
+  VALIDATION_FAILED: 'VALIDATION_FAILED',
+
+  // Auth – signup
+  EMAIL_ALREADY_EXISTS: 'EMAIL_ALREADY_EXISTS',
+  WEAK_PASSWORD: 'WEAK_PASSWORD',
+
+  // Auth – login
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
+
+  // Auth – verification
+  VERIFICATION_TOKEN_INVALID: 'VERIFICATION_TOKEN_INVALID',
+  VERIFICATION_TOKEN_EXPIRED: 'VERIFICATION_TOKEN_EXPIRED',
+  VERIFICATION_TOKEN_USED: 'VERIFICATION_TOKEN_USED',
+
+  // Auth – password reset
+  RESET_TOKEN_INVALID: 'RESET_TOKEN_INVALID',
+  RESET_TOKEN_EXPIRED: 'RESET_TOKEN_EXPIRED',
+  RESET_TOKEN_USED: 'RESET_TOKEN_USED',
+
+  // Session
+  UNAUTHORIZED: 'UNAUTHORIZED',
+  SESSION_EXPIRED: 'SESSION_EXPIRED',
+
+  // Orgs
+  ORG_NOT_FOUND: 'ORG_NOT_FOUND',
+  LOGO_INVALID_TYPE: 'LOGO_INVALID_TYPE',
+  LOGO_TOO_LARGE: 'LOGO_TOO_LARGE',
+  LOGO_UPLOAD_FAILED: 'LOGO_UPLOAD_FAILED',
+  LOGO_NOT_FOUND: 'LOGO_NOT_FOUND',
+
+  // User profile / avatar
+  AVATAR_INVALID_TYPE: 'AVATAR_INVALID_TYPE',
+  AVATAR_TOO_LARGE: 'AVATAR_TOO_LARGE',
+  AVATAR_UPLOAD_FAILED: 'AVATAR_UPLOAD_FAILED',
+  AVATAR_NOT_FOUND: 'AVATAR_NOT_FOUND',
+
+  // Org members / invitations
+  MEMBER_NOT_FOUND: 'MEMBER_NOT_FOUND',
+  CANNOT_REMOVE_SELF: 'CANNOT_REMOVE_SELF',
+  ALREADY_MEMBER: 'ALREADY_MEMBER',
+  INVITE_NOT_FOUND: 'INVITE_NOT_FOUND',
+  INVITE_EXPIRED: 'INVITE_EXPIRED',
+  INVITE_EMAIL_MISMATCH: 'INVITE_EMAIL_MISMATCH',
+
+  // Projects
+  PROJECT_NOT_FOUND: 'PROJECT_NOT_FOUND',
+
+  // Secret keys (ingest credentials)
+  SECRET_KEY_NOT_FOUND: 'SECRET_KEY_NOT_FOUND',
+  INGEST_UNAUTHORIZED: 'INGEST_UNAUTHORIZED',
+
+  // Runs / artifacts
+  RUN_NOT_FOUND: 'RUN_NOT_FOUND',
+  EXECUTION_NOT_FOUND: 'EXECUTION_NOT_FOUND',
+  TRACE_TOO_LARGE: 'TRACE_TOO_LARGE',
+  TRACE_UPLOAD_FAILED: 'TRACE_UPLOAD_FAILED',
+  ARTIFACT_INVALID_KIND: 'ARTIFACT_INVALID_KIND',
+  ARTIFACT_TOO_LARGE: 'ARTIFACT_TOO_LARGE',
+  ARTIFACT_UPLOAD_FAILED: 'ARTIFACT_UPLOAD_FAILED',
+  ARTIFACT_NOT_FOUND: 'ARTIFACT_NOT_FOUND',
+
+  // Generic
+  RATE_LIMITED: 'RATE_LIMITED',
+  NOT_FOUND: 'NOT_FOUND',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
+} as const;
+
+export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
+
+/** Canonical user-facing copy per code. Safe to render directly in the UI. */
+export const ErrorMessages: Record<ErrorCode, string> = {
+  VALIDATION_FAILED: 'Some of the information you entered is invalid.',
+  EMAIL_ALREADY_EXISTS: 'An account with this email already exists.',
+  WEAK_PASSWORD: 'Password must be at least 8 characters.',
+  INVALID_CREDENTIALS: 'Incorrect email or password.',
+  EMAIL_NOT_VERIFIED:
+    "Please verify your email before signing in. We've sent a new verification link to your inbox.",
+  VERIFICATION_TOKEN_INVALID: 'This verification link is invalid. Please request a new one.',
+  VERIFICATION_TOKEN_EXPIRED: 'This verification link has expired. Please request a new one.',
+  VERIFICATION_TOKEN_USED: 'This verification link has already been used. You can sign in now.',
+  RESET_TOKEN_INVALID: 'This password reset link is invalid. Please request a new one.',
+  RESET_TOKEN_EXPIRED: 'This password reset link has expired. Please request a new one.',
+  RESET_TOKEN_USED: 'This password reset link has already been used. Please request a new one.',
+  UNAUTHORIZED: 'Please sign in to continue.',
+  SESSION_EXPIRED: 'Your session has expired. Please sign in again.',
+  ORG_NOT_FOUND: 'We could not find that organization.',
+  LOGO_INVALID_TYPE: 'The logo must be a PNG, JPEG, or WebP image.',
+  LOGO_TOO_LARGE: 'The logo image is too large (max 2 MB).',
+  LOGO_UPLOAD_FAILED: 'We could not store the logo. Please try again.',
+  LOGO_NOT_FOUND: 'This organization has no logo.',
+  AVATAR_INVALID_TYPE: 'Your picture must be a PNG, JPEG, or WebP image.',
+  AVATAR_TOO_LARGE: 'That image is too large (max 2 MB).',
+  AVATAR_UPLOAD_FAILED: 'We could not store your picture. Please try again.',
+  AVATAR_NOT_FOUND: 'This user has no picture.',
+  MEMBER_NOT_FOUND: 'We could not find that member.',
+  CANNOT_REMOVE_SELF: "You can't remove yourself from the organization.",
+  ALREADY_MEMBER: 'That person is already a member of this organization.',
+  INVITE_NOT_FOUND: 'This invitation link is invalid. Please ask for a new one.',
+  INVITE_EXPIRED: 'This invitation has expired. Please ask for a new one.',
+  INVITE_EMAIL_MISMATCH: 'This invitation was sent to a different email address.',
+  PROJECT_NOT_FOUND: 'We could not find that project.',
+  SECRET_KEY_NOT_FOUND: 'We could not find that secret key.',
+  INGEST_UNAUTHORIZED: 'Invalid or missing API key.',
+  RUN_NOT_FOUND: 'We could not find that test run.',
+  EXECUTION_NOT_FOUND: 'We could not find that test execution.',
+  TRACE_TOO_LARGE: 'This trace file is too large to upload.',
+  TRACE_UPLOAD_FAILED: 'We could not store the trace file. Please try again.',
+  ARTIFACT_INVALID_KIND: 'Unsupported artifact kind.',
+  ARTIFACT_TOO_LARGE: 'This artifact is too large to upload.',
+  ARTIFACT_UPLOAD_FAILED: 'We could not store the artifact. Please try again.',
+  ARTIFACT_NOT_FOUND: 'We could not find that artifact.',
+  RATE_LIMITED: 'Too many attempts. Please try again in a few minutes.',
+  NOT_FOUND: 'The requested resource was not found.',
+  INTERNAL_ERROR: 'Something went wrong on our end. Please try again.',
+};
+
+export const ApiErrorSchema = z
+  .object({
+    error: z.object({
+      code: z.string().openapi({ example: 'INVALID_CREDENTIALS' }),
+      message: z.string().openapi({ example: 'Incorrect email or password.' }),
+      field: z.string().optional(),
+      details: z.unknown().optional(),
+    }),
+  })
+  .openapi('ApiError');
+
+export type ApiError = z.infer<typeof ApiErrorSchema>;
+
+export type ApiErrorOptions = {
+  message?: string;
+  field?: string;
+  details?: unknown;
+};
+
+/** Build the standard error envelope. Defaults the message to the canonical copy for the code. */
+export function apiError(code: ErrorCode, opts: ApiErrorOptions = {}): ApiError {
+  const error: ApiError['error'] = {
+    code,
+    message: opts.message ?? ErrorMessages[code],
+  };
+  if (opts.field !== undefined) error.field = opts.field;
+  if (opts.details !== undefined) error.details = opts.details;
+  return { error };
+}
+
+/** Throwable error that the global handler renders into the standard envelope. */
+export class HttpError extends Error {
+  constructor(
+    public readonly status: ContentfulStatusCode,
+    public readonly code: ErrorCode,
+    public readonly options: ApiErrorOptions = {},
+  ) {
+    super(options.message ?? ErrorMessages[code]);
+    this.name = 'HttpError';
+  }
+
+  toEnvelope(): ApiError {
+    return apiError(this.code, this.options);
+  }
+}

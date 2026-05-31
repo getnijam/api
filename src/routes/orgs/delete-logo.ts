@@ -1,0 +1,51 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import { eq } from 'drizzle-orm';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { db } from '../../db/client.js';
+import { orgs } from '../../db/schema/index.js';
+import { ApiErrorSchema } from '../../lib/errors.js';
+import { requireAuth } from '../../middleware/require-auth.js';
+import { assertOrgMember } from '../../services/org.js';
+import { deleteObject } from '../../services/storage.js';
+import type { AppEnv } from '../../lib/types.js';
+import { OrgResponse, serializeOrg } from './schemas.js';
+
+const deleteLogoRoute = createRoute({
+  method: 'delete',
+  path: '/v1/orgs/{orgId}/logo',
+  operationId: 'deleteOrgLogo',
+  tags: ['orgs'],
+  summary: "Remove an organization's logo",
+  middleware: [requireAuth] as const,
+  request: { params: z.object({ orgId: z.string().uuid() }) },
+  responses: {
+    200: { content: { 'application/json': { schema: OrgResponse } }, description: 'Removed' },
+    401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
+  },
+});
+
+export function registerDeleteOrgLogo(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(deleteLogoRoute, async (c) => {
+    const { orgId } = c.req.valid('param');
+    await assertOrgMember(c.get('user').id, orgId);
+
+    const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+    if (org?.logoObjectKey) {
+      try {
+        await deleteObject(org.logoObjectKey);
+      } catch (err) {
+        // Best-effort: clear the row even if R2 delete fails (object becomes orphaned).
+        console.error('[nijam] org logo delete failed:', err);
+      }
+    }
+
+    const [updated] = await db
+      .update(orgs)
+      .set({ logoObjectKey: null, logoContentType: null, logoUpdatedAt: null, updatedAt: new Date() })
+      .where(eq(orgs.id, orgId))
+      .returning();
+
+    return c.json(serializeOrg(updated!), 200);
+  });
+}

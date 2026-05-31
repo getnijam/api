@@ -1,0 +1,60 @@
+# Nijam API — Claude instructions
+
+Backend for **Nijam**, a Playwright test-analytics platform ("Sentry for Playwright"). Solo project, heavy AI assistance. Optimize for clarity, type safety, and a clean public API over cleverness. Ship v0.1 fast; resist scope creep.
+
+> The `../plans/` folder is the v0.1 roadmap and is **temporary** (removed after v0.1). This file is the durable source of truth for the API repo — keep it current.
+
+## Stack (locked — ask before changing)
+- **Runtime**: Node.js 22 (`.nvmrc` → `22.22.3`; `nvm use`). Global `fetch`/`WebSocket` assumed.
+- **Language**: TypeScript, strict, `verbatimModuleSyntax` (use `import type` for types).
+- **Framework**: Hono + `@hono/zod-openapi` (`OpenAPIHono`).
+- **ORM/DB**: Drizzle + Neon Postgres via `@neondatabase/serverless` **Pool** (`drizzle-orm/neon-serverless`) — chosen over neon-http because auth/verify flows use interactive transactions.
+- **Validation**: Zod (via `@hono/zod-openapi`).
+- **Auth hashing**: argon2id via `@node-rs/argon2` (never bcrypt).
+- **Email**: Resend.
+- **Object storage**: Cloudflare R2 (S3 API) via `@aws-sdk/client-s3` + `@aws-sdk/lib-storage`.
+- **Rate limiting**: `hono-rate-limiter` (in-memory; resets on redeploy — acceptable).
+- **Docs**: Scalar at `/docs`; spec at `/openapi.json` (drives frontend Hey API codegen — the spec IS the contract).
+- **License**: BSL 1.1.
+
+## Layout
+```
+src/
+  index.ts            # app entry: CORS, rate limiters, route registration, error handlers, serve
+  lib/                # load-env, errors (envelope+codes), crypto, cookies, types (AppEnv), user
+  db/{client.ts, schema/, migrations/}
+  middleware/         # require-auth (session cookie)
+  services/           # email, verification, password-reset, storage (R2)
+  routes/<domain>/    # auth/, runs/ — each file exports registerXxx(app); domain index.ts barrels them
+```
+New routes live in `src/routes/<domain>/`, are registered via a `registerXxx(app)` barrel, and called from `src/index.ts`.
+
+## Conventions
+- **Every route** uses `createRoute({ method, path, operationId, tags, summary, request, responses })` + `app.openapi(route, handler)`. Always set a stable `operationId` (it names the generated frontend client fn). Handlers are **functional**, never classes.
+- **Error envelope (mandatory)**: every error is `{ error: { code, message, field?, details? } }`. Build it with `apiError(code, opts)` / throw `HttpError`; codes + user-facing copy live in `src/lib/errors.ts`. The frontend renders `error.message` directly — no translation layer. Add a code only for a UI-distinct case.
+- Zod failures auto-map to `VALIDATION_FAILED` via the app `defaultHook`; `app.onError` renders `HttpError`/`INTERNAL_ERROR`; `app.notFound` → `NOT_FOUND`. Don't add try/catch that swallows errors — let the global handler manage.
+- **DB**: `uuid().primaryKey().defaultRandom()`, snake_case columns, `timestamp` (UTC, no tz), FKs cascade on delete, explicit `relations()`. Event timestamps from client payloads have no default. **Token columns store sha256 hashes** (`hashToken`), never raw values.
+- **Sessions**: cookie `nijam_session`, 30-day, `HttpOnly; Secure(prod); SameSite=Lax; Path=/`. Raw token in cookie, hash in `sessions.token_hash`. `requireAuth` middleware sets `c.var.user`/`session`.
+- **Naming**: files kebab-case; fns/vars camelCase; types PascalCase; tables snake_case plural; paths kebab-case; env SCREAMING_SNAKE_CASE.
+
+## Current data model & scope (v0.1)
+- Tables: `users`, `sessions`, `email_verification_tokens`, `password_reset_tokens`, `orgs`, `org_members`, `org_invitations`, `projects`, `secret_keys`, `runs`, `test_executions`, `test_attachments`.
+- **Orgs own everything.** A `project` belongs to an org; access is via `org_members` (flat — every member has every permission, no roles). Read endpoints are session-authed and scoped to the caller's org membership (404 for non-members, anti-enumeration).
+- **Ingest auth = secret keys.** `POST /v1/runs`, `POST …/executions`, `POST …/:eid/artifacts/:kind` are guarded by `requireIngestKey` — the reporter sends `Authorization: Bearer <secret key>`; the raw token is sha256-hashed and matched against `secret_keys.token_hash`. A key is org- or project-scoped (`keyAllowsProject` in `services/secret-keys.ts`); a key outside the run's scope gets the resource's own 404. Keys are **write/ingest-only** (no read/settings access); the cleartext is shown once at creation, only the hash is stored.
+- An **attachment** (trace/screenshot/video) belongs to a **test_execution** (one attempt); streamed to R2 under `artifacts/<runId>/<executionId>/<attachmentId>`, per-kind size caps, key/size stored on `test_attachments`. Traces open in the external Playwright viewer via an on-demand 15-min presigned URL.
+
+## Build & migrations
+- Two tsconfigs: `tsconfig.json` (editor + `typecheck`, `noEmit`, includes `src` + `drizzle.config.ts`, no `rootDir`) and `tsconfig.build.json` (`rootDir: src`, `outDir: dist`). `build` = `tsc -p tsconfig.build.json`; `start` = `node dist/index.js`.
+- Migrations: `npm run db:gen <name>` → review the SQL → commit → `npm run db:migrate`.
+- `.env` is loaded by `src/lib/load-env.ts` (`process.loadEnvFile`, resolved relative to the file) — imported first in `index.ts` and at the top of `drizzle.config.ts`.
+
+## Env vars
+`DATABASE_URL` (required to boot) · `RESEND_API_KEY` + `EMAIL_FROM` (verification/reset emails; sender must be a Resend-verified domain) · `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY`/`R2_BUCKET`/`R2_ENDPOINT` (trace storage; R2 client is lazy so these are needed only when a trace is uploaded) · `WEB_URL` (CORS + email links) · `PORT` (default 8787) · `NODE_ENV`.
+
+## Guard rails — do NOT
+- ❌ **Dynamically `import()` anything — static top-level imports only.** If a module has import-time side effects (asserting env, building a client), make it side-effect-free and lazy-init inside its functions (memoized), as `services/storage.ts` does with `getR2()`.
+- ❌ Switch framework (Hono locked) · use Prisma (Drizzle only) · use bcrypt (argon2id only) · BetterAuth/Lucia (auth is in-house).
+- ❌ Store raw tokens — always sha256 first. ❌ Reveal account existence in errors (`INVALID_CREDENTIALS` for unknown email + wrong password alike).
+- ❌ Introduce Redis / a job queue / microservices — Postgres only, monolith. ❌ Use S3 — R2 only.
+- ❌ Swallow errors in local try/catch. ❌ Add deps without confirming necessity. ❌ Write tests in v0.1 unless critical.
+- ❌ Change the error-envelope shape, stack choices, or these guard rails without asking.

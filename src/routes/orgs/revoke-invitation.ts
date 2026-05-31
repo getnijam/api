@@ -1,0 +1,32 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { ApiErrorSchema } from '../../lib/errors.js';
+import { requireAuth } from '../../middleware/require-auth.js';
+import { assertOrgMember } from '../../services/org.js';
+import { revokeInvite } from '../../services/org-invite.js';
+import type { AppEnv } from '../../lib/types.js';
+import { OkResponse } from './member-schemas.js';
+
+const revokeInvitationRoute = createRoute({
+  method: 'delete',
+  path: '/v1/orgs/{orgId}/invitations/{invitationId}',
+  operationId: 'revokeOrgInvitation',
+  tags: ['orgs'],
+  summary: 'Revoke a pending invitation',
+  middleware: [requireAuth] as const,
+  request: { params: z.object({ orgId: z.string().uuid(), invitationId: z.string().uuid() }) },
+  responses: {
+    200: { content: { 'application/json': { schema: OkResponse } }, description: 'Revoked' },
+    401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
+  },
+});
+
+export function registerRevokeOrgInvitation(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(revokeInvitationRoute, async (c) => {
+    const { orgId, invitationId } = c.req.valid('param');
+    await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
+    await revokeInvite(orgId, invitationId);
+    return c.json({ ok: true }, 200);
+  });
+}

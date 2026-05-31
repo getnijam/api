@@ -1,0 +1,26 @@
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import type { AppEnv } from '../../lib/types.js';
+import { registerCreateRun } from './create-run.js';
+import { registerFinalizeRun } from './finalize-run.js';
+import { registerCreateExecutions } from './create-executions.js';
+import { registerUploadArtifact } from './upload-artifact.js';
+import { registerListRuns } from './list-runs.js';
+import { registerListRunFilters } from './list-run-filters.js';
+import { registerGetRun } from './get-run.js';
+import { registerGetRunFileTests } from './get-run-file-tests.js';
+import { registerGetArtifactUrl } from './get-artifact-url.js';
+
+/** Register every run/ingest route on the app. */
+export function registerRunRoutes(app: OpenAPIHono<AppEnv>): void {
+  // Ingest (open / unauthenticated for v0.1)
+  registerCreateRun(app);
+  registerFinalizeRun(app);
+  registerCreateExecutions(app);
+  registerUploadArtifact(app);
+  // Read (session-authed, membership-scoped)
+  registerListRunFilters(app);
+  registerListRuns(app);
+  registerGetRun(app);
+  registerGetRunFileTests(app);
+  registerGetArtifactUrl(app);
+}

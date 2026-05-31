@@ -1,0 +1,120 @@
+import { pgTable, text, integer, timestamp, uuid, index } from 'drizzle-orm/pg-core';
+import { relations } from 'drizzle-orm';
+import { projects } from './projects.js';
+
+export const runs = pgTable(
+  'runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('running'), // running|passed|failed|timedout|interrupted
+    environment: text('environment'),
+
+    // Git identity
+    commitSha: text('commit_sha'),
+    branch: text('branch'), // nullable — display "No Branch Info" when null; never store the literal
+    prNumber: integer('pr_number'),
+    repository: text('repository'),
+    authorEmail: text('author_email'),
+    authorName: text('author_name'),
+
+    // CI identity
+    ciProvider: text('ci_provider'),
+    ciRunId: text('ci_run_id'),
+    ciRunUrl: text('ci_run_url'),
+
+    // Lifecycle (timestamps come from the reporter payload, so no defaults)
+    startedAt: timestamp('started_at').notNull(),
+    finishedAt: timestamp('finished_at'),
+
+    // Summary stats (from FinalizeRunPayload.stats)
+    statTotal: integer('stat_total'),
+    statPassed: integer('stat_passed'),
+    statFailed: integer('stat_failed'),
+    statSkipped: integer('stat_skipped'),
+    statFlaky: integer('stat_flaky'),
+
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    startedAtIdx: index().on(t.startedAt),
+    projectIdx: index().on(t.projectId),
+  }),
+);
+
+export const testExecutions = pgTable(
+  'test_executions',
+  {
+    // Client-provided id (from the reporter) so traces can be uploaded without a
+    // server round-trip. No defaultRandom — validated as a uuid at the route.
+    id: uuid('id').primaryKey(),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => runs.id, { onDelete: 'cascade' }),
+
+    // Playwright's stable test id is the primary stitch key; (file, title_path)
+    // is the rename-tolerant fallback for cross-run trends (computed read-side later).
+    testId: text('test_id').notNull(),
+    title: text('title').notNull(),
+    titlePath: text('title_path').array().notNull(),
+    file: text('file').notNull(),
+    projectName: text('project_name'),
+
+    status: text('status').notNull(), // passed|failed|timedOut|skipped|interrupted
+    durationMs: integer('duration_ms').notNull(),
+    retry: integer('retry').notNull(),
+    errorMessage: text('error_message'),
+    startedAt: timestamp('started_at').notNull(),
+
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    runIdx: index().on(t.runId),
+    testIdIdx: index().on(t.testId),
+  }),
+);
+
+// Captured artifacts for one execution attempt (trace .zip, screenshots, video),
+// each streamed to R2; the row holds the object key + content type for serving.
+export const testAttachments = pgTable(
+  'test_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    executionId: uuid('execution_id')
+      .notNull()
+      .references(() => testExecutions.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(), // trace | screenshot | video
+    objectKey: text('object_key').notNull(),
+    contentType: text('content_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    name: text('name'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    executionIdx: index().on(t.executionId),
+  }),
+);
+
+export const runsRelations = relations(runs, ({ one, many }) => ({
+  project: one(projects, { fields: [runs.projectId], references: [projects.id] }),
+  executions: many(testExecutions),
+}));
+
+export const testExecutionsRelations = relations(testExecutions, ({ one, many }) => ({
+  run: one(runs, { fields: [testExecutions.runId], references: [runs.id] }),
+  attachments: many(testAttachments),
+}));
+
+export const testAttachmentsRelations = relations(testAttachments, ({ one }) => ({
+  execution: one(testExecutions, {
+    fields: [testAttachments.executionId],
+    references: [testExecutions.id],
+  }),
+}));
+
+export type Run = typeof runs.$inferSelect;
+export type TestExecution = typeof testExecutions.$inferSelect;
+export type TestAttachment = typeof testAttachments.$inferSelect;

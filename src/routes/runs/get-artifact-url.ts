@@ -1,0 +1,49 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import { eq } from 'drizzle-orm';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { db } from '../../db/client.js';
+import { testAttachments } from '../../db/schema/index.js';
+import { apiError, ApiErrorSchema } from '../../lib/errors.js';
+import { requireAuth } from '../../middleware/require-auth.js';
+import { getMembership } from '../../services/org.js';
+import { presignGet } from '../../services/storage.js';
+import type { AppEnv } from '../../lib/types.js';
+import { ArtifactUrlResponse } from './schemas.js';
+
+const SIGNED_URL_TTL = 15 * 60; // 15 minutes
+
+const getArtifactUrlRoute = createRoute({
+  method: 'get',
+  path: '/v1/attachments/{attachmentId}/url',
+  operationId: 'getArtifactUrl',
+  tags: ['runs'],
+  summary: 'Mint a short-lived (15 min) presigned URL for an artifact, on demand',
+  middleware: [requireAuth] as const,
+  request: { params: z.object({ attachmentId: z.string().uuid() }) },
+  responses: {
+    200: { content: { 'application/json': { schema: ArtifactUrlResponse } }, description: 'OK' },
+    401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
+  },
+});
+
+export function registerGetArtifactUrl(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(getArtifactUrlRoute, async (c) => {
+    const { attachmentId } = c.req.valid('param');
+
+    const attachment = await db.query.testAttachments.findFirst({
+      where: eq(testAttachments.id, attachmentId),
+      with: { execution: { with: { run: { with: { project: true } } } } },
+    });
+    // Missing OR not-a-member of the artifact's org → 404 (anti-enumeration).
+    if (!attachment) return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
+    const member = await getMembership(c.get('user').id, attachment.execution.run.project.orgId);
+    if (!member) return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
+
+    const url = await presignGet(attachment.objectKey, {
+      contentType: attachment.contentType,
+      expiresIn: SIGNED_URL_TTL,
+    });
+    return c.json({ url }, 200);
+  });
+}

@@ -1,0 +1,38 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { ApiErrorSchema } from '../../lib/errors.js';
+import { requireAuth } from '../../middleware/require-auth.js';
+import { assertOrgMember } from '../../services/org.js';
+import { inviteToOrg } from '../../services/org-invite.js';
+import type { AppEnv } from '../../lib/types.js';
+import { CreateInviteBody, InvitationSummary, serializeInvitation } from './member-schemas.js';
+
+const createInvitationRoute = createRoute({
+  method: 'post',
+  path: '/v1/orgs/{orgId}/invitations',
+  operationId: 'createOrgInvitation',
+  tags: ['orgs'],
+  summary: 'Invite someone to an organization by email',
+  middleware: [requireAuth] as const,
+  request: {
+    params: z.object({ orgId: z.string().uuid() }),
+    body: { content: { 'application/json': { schema: CreateInviteBody } } },
+  },
+  responses: {
+    201: { content: { 'application/json': { schema: InvitationSummary } }, description: 'Invitation sent' },
+    401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
+    409: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Already a member' },
+  },
+});
+
+export function registerCreateOrgInvitation(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(createInvitationRoute, async (c) => {
+    const { orgId } = c.req.valid('param');
+    const { email } = c.req.valid('json');
+    const userId = c.get('user').id;
+    await assertOrgMember(userId, orgId); // 404 if not a member
+    const invite = await inviteToOrg(orgId, email, userId);
+    return c.json(serializeInvitation(invite), 201);
+  });
+}
