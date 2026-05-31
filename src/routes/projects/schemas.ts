@@ -53,9 +53,11 @@ export const RunBar = z
   .object({
     startedAt: z.string().datetime(),
     total: z.number().int(),
+    /** Disjoint passed (excludes flaky) — segments sum to `total`, as elsewhere. */
     passed: z.number().int(),
     failed: z.number().int(),
     flaky: z.number().int(),
+    skipped: z.number().int(),
     durationSec: z.number().nullable(),
     commitSha: z.string().nullable(),
     branch: z.string().nullable(),
@@ -96,7 +98,11 @@ function toRunBar(r: Run): z.infer<typeof RunBar> {
   const total = r.statTotal ?? 0;
   const failed = r.statFailed ?? 0;
   const flaky = r.statFlaky ?? 0;
-  const passed = r.statPassed ?? Math.max(total - failed, 0);
+  const skipped = r.statSkipped ?? 0;
+  // statPassed is stored incl. flaky (so pass-rate counts flaky as a pass). The
+  // chart segments are the *disjoint* breakdown — passed + flaky + failed +
+  // skipped = total — matching CountDots / the run-detail summary.
+  const passed = Math.max(0, (r.statPassed ?? Math.max(total - failed - skipped, 0)) - flaky);
   const durationSec = r.finishedAt
     ? Math.max(0, Math.round((r.finishedAt.getTime() - r.startedAt.getTime()) / 1000))
     : null;
@@ -106,6 +112,7 @@ function toRunBar(r: Run): z.infer<typeof RunBar> {
     passed,
     failed,
     flaky,
+    skipped,
     durationSec,
     commitSha: r.commitSha,
     branch: r.branch,
