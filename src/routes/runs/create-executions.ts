@@ -68,6 +68,16 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
         .onConflictDoNothing();
     }
 
+    // Flag the run as failing the moment a non-passing/non-skipped attempt lands,
+    // so a still-running run shows "Failing" instead of blue "Running". Only write
+    // when newly true (the flag is sticky until the run reaches a terminal status).
+    const hasFailure = executions.some(
+      (e) => e.status === 'failed' || e.status === 'timedOut' || e.status === 'interrupted',
+    );
+    if (hasFailure && !run.hadFailure) {
+      await db.update(runs).set({ hadFailure: true }).where(eq(runs.id, runId));
+    }
+
     return c.json({ ok: true as const }, 200);
   });
 }

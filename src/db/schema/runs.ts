@@ -1,4 +1,4 @@
-import { pgTable, text, integer, timestamp, uuid, index, unique } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, boolean, timestamp, uuid, index, unique } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { projects } from './projects.js';
 
@@ -10,6 +10,10 @@ export const runs = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     status: text('status').notNull().default('running'), // running|passed|failed|timedout|interrupted
+    // Set true as soon as a failing execution arrives — lets the dashboard show a
+    // running run as "Failing" (vs blue "Running") before it's finalized. Ignored
+    // once the run reaches a terminal status.
+    hadFailure: boolean('had_failure').notNull().default(false),
     environment: text('environment'),
 
     // Shard clubbing: all matrix shards of one CI run share a group_key

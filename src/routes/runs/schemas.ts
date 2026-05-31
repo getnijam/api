@@ -89,6 +89,8 @@ export const RunSummary = z
     projectId: z.string().uuid(),
     projectName: z.string(),
     status: z.string(),
+    /** True once any failing execution has landed — drives the live "Failing" badge. */
+    hadFailure: z.boolean(),
     environment: z.string().nullable(),
     commitSha: z.string().nullable(),
     branch: z.string().nullable(),
@@ -226,6 +228,7 @@ export function serializeRun(run: Run, projectName: string): z.infer<typeof RunS
     projectId: run.projectId,
     projectName,
     status: run.status,
+    hadFailure: run.hadFailure,
     environment: run.environment,
     commitSha: run.commitSha,
     branch: run.branch,
