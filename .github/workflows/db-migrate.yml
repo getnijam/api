@@ -11,9 +11,9 @@ on:
   push:
     branches: [main]
     paths:
-      - 'src/db/migrations/**'
-      - 'drizzle.config.ts'
-      - '.github/workflows/db-migrate.yml'
+      - "src/db/migrations/**"
+      - "drizzle.config.ts"
+      - ".github/workflows/db-migrate.yml"
   workflow_dispatch:
 
 # Never run two migrations against the same DB at once; queue instead of cancel
@@ -33,12 +33,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
 
       - run: npm ci
 
-      - name: Apply migrations
+      - name: Apply db migrations
         run: npm run db:migrate
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
