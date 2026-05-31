@@ -234,7 +234,10 @@ export function serializeRun(run: Run, projectName: string): z.infer<typeof RunS
       ? null
       : {
           total: run.statTotal,
-          passed: run.statPassed ?? 0,
+          // statPassed is stored incl. flaky (so buildProjectRollup's pass-rate
+          // counts flaky as a pass). The API exposes the *disjoint* breakdown —
+          // matching buildRunDetail's summary — so the UI never re-derives it.
+          passed: Math.max(0, (run.statPassed ?? 0) - (run.statFlaky ?? 0)),
           failed: run.statFailed ?? 0,
           skipped: run.statSkipped ?? 0,
           flaky: run.statFlaky ?? 0,
