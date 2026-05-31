@@ -1,0 +1,44 @@
+name: DB migrate
+
+# Applies pending Drizzle migrations to the production (Neon) database.
+# Runs on pushes to main that change the migrations (or this workflow), and
+# on demand via "Run workflow".
+#
+# Required repo secret: DATABASE_URL — the production Neon connection string
+# (Settings → Secrets and variables → Actions). drizzle-kit reads it from the
+# environment (drizzle.config.ts falls back to process.env when no .env exists).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/db/migrations/**'
+      - 'drizzle.config.ts'
+      - '.github/workflows/db-migrate.yml'
+  workflow_dispatch:
+
+# Never run two migrations against the same DB at once; queue instead of cancel
+# so an in-flight migration is allowed to finish.
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Apply migrations
+        run: npm run db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
