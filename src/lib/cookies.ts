@@ -8,20 +8,19 @@ export const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
 /**
  * Set the session cookie.
  *
- * In production the web app and API are served from different domains (separate
- * Railway services), so the cookie must be `SameSite=None; Secure` to ride along
- * on cross-site credentialed requests. Locally everything is same-origin over
- * http://localhost, where `SameSite=Lax` works and `Secure` would drop the cookie.
+ * The web app (www.nijam.dev) and API (api.nijam.dev) share the registrable
+ * domain nijam.dev, so they're **same-site**: a `SameSite=Lax` cookie still rides
+ * along on the cross-origin-but-same-site API calls, while keeping the stricter
+ * CSRF posture. `Secure` only in production (localhost is plain http).
  *
- * (If you later put both behind one parent domain — app.example.com + api.example.com
- * — you can switch the prod branch back to `Lax`, which is same-site there.)
+ * If the API ever moves to a different registrable domain (e.g. *.railway.app),
+ * switch the prod branch to `SameSite=None` (which additionally requires Secure).
  */
 export function setSessionCookie(c: Context, rawToken: string): void {
-  const isProd = process.env.NODE_ENV === 'production';
   setCookie(c, SESSION_COOKIE, rawToken, {
     httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? 'None' : 'Lax',
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'Lax',
     path: '/',
     maxAge: SESSION_TTL_SECONDS,
   });
