@@ -58,6 +58,8 @@ export const ErrorCodes = {
   // Runs / artifacts
   RUN_NOT_FOUND: 'RUN_NOT_FOUND',
   EXECUTION_NOT_FOUND: 'EXECUTION_NOT_FOUND',
+  TEST_NOT_FOUND: 'TEST_NOT_FOUND',
+  SOURCE_NOT_FOUND: 'SOURCE_NOT_FOUND',
   TRACE_TOO_LARGE: 'TRACE_TOO_LARGE',
   TRACE_UPLOAD_FAILED: 'TRACE_UPLOAD_FAILED',
   ARTIFACT_INVALID_KIND: 'ARTIFACT_INVALID_KIND',
@@ -109,6 +111,8 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   INGEST_UNAUTHORIZED: 'Invalid or missing API key.',
   RUN_NOT_FOUND: 'We could not find that test run.',
   EXECUTION_NOT_FOUND: 'We could not find that test execution.',
+  TEST_NOT_FOUND: 'We could not find that test.',
+  SOURCE_NOT_FOUND: 'We could not find that source file.',
   TRACE_TOO_LARGE: 'This trace file is too large to upload.',
   TRACE_UPLOAD_FAILED: 'We could not store the trace file. Please try again.',
   ARTIFACT_INVALID_KIND: 'Unsupported artifact kind.',

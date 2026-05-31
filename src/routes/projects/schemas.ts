@@ -156,6 +156,72 @@ export function buildProjectRollup(recentRuns: Run[], totalRunCount: number): Pr
   };
 }
 
+// ---- Test explorer (Phase 9a) ----
+
+export const TestCaseSummary = z
+  .object({
+    testId: z.string(),
+    title: z.string(),
+    titlePath: z.array(z.string()),
+    file: z.string(),
+    status: z.enum(['passed', 'failed', 'flaky', 'skipped']),
+    durationMs: z.number().int(),
+    /** Retry index of the final attempt (0 = ran once). */
+    retries: z.number().int(),
+    /** 1-based source line of the test (null for runs before line capture). */
+    line: z.number().int().nullable(),
+    lastRunAt: z.string().datetime(),
+  })
+  .openapi('TestCaseSummary');
+
+export const TestExplorerResponse = z
+  .object({
+    tests: z.array(TestCaseSummary),
+    specFileCount: z.number().int(),
+  })
+  .openapi('TestExplorerResponse');
+
+// ---- Test detail (Phase 9b) ----
+
+/** One run in a test's history strip/list. */
+export const TestHistoryEntry = z
+  .object({
+    runId: z.string().uuid(),
+    status: z.enum(['passed', 'failed', 'flaky', 'skipped']),
+    commitSha: z.string().nullable(),
+    branch: z.string().nullable(),
+    durationMs: z.number().int(),
+    startedAt: z.string().datetime(),
+  })
+  .openapi('TestHistoryEntry');
+
+/** A run's git context (for View-source links + source fetch). */
+export const RunGitRef = z
+  .object({
+    id: z.string().uuid(),
+    commitSha: z.string().nullable(),
+    branch: z.string().nullable(),
+    repository: z.string().nullable(),
+    ciProvider: z.string().nullable(),
+    ciRunUrl: z.string().nullable(),
+  })
+  .openapi('RunGitRef');
+
+/** The run whose uploaded spec source we display (latest available version). */
+export const TestSourceRef = RunGitRef.extend({
+  /** The test's line in *this* version, so panel + View-source line agree. */
+  line: z.number().int().nullable(),
+}).openapi('TestSourceRef');
+
+export const TestDetailResponse = z
+  .object({
+    test: TestCaseSummary,
+    history: z.array(TestHistoryEntry),
+    latestRun: RunGitRef.nullable(),
+    source: TestSourceRef.nullable(),
+  })
+  .openapi('TestDetailResponse');
+
 /** DB row → response shape. Never exposes ownerUserId. */
 export function serializeProject(
   p: Project,

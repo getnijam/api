@@ -55,8 +55,24 @@ const ExecutionInput = z.object({
   durationMs: z.number().int(),
   retry: z.number().int(),
   errorMessage: z.string().optional(),
+  /** 1-based source line of the test definition (test.location.line). */
+  line: z.number().int().optional(),
   startedAt: z.string().datetime(),
 });
+
+/** Max spec-file source we store inline (skip larger). */
+export const SOURCE_MAX_BYTES = 256 * 1024;
+
+export const UploadSourceBody = z
+  .object({
+    file: z.string().min(1),
+    content: z.string().max(SOURCE_MAX_BYTES),
+  })
+  .openapi('UploadSourceBody');
+
+export const SourceResponse = z
+  .object({ file: z.string(), content: z.string() })
+  .openapi('SourceResponse');
 
 export const CreateExecutionsBody = z
   .object({

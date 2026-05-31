@@ -85,6 +85,9 @@ export const testExecutions = pgTable(
     errorMessage: text('error_message'),
     // Which CI matrix shard produced this attempt (null = not sharded).
     shardIndex: integer('shard_index'),
+    // 1-based source line of the test definition (from test.location.line); null
+    // for runs reported before the reporter captured it.
+    line: integer('line'),
     startedAt: timestamp('started_at').notNull(),
 
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -116,6 +119,26 @@ export const testAttachments = pgTable(
   }),
 );
 
+// Uploaded spec-file source, captured per (run, file) when the reporter's opt-in
+// `uploadSource` is enabled. Lets the test detail render the latest version of a
+// spec with line-highlighting. Content is small text; stored inline (not R2).
+export const specSources = pgTable(
+  'spec_sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => runs.id, { onDelete: 'cascade' }),
+    file: text('file').notNull(),
+    content: text('content').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    runFileUnique: unique().on(t.runId, t.file),
+  }),
+);
+
 export const runsRelations = relations(runs, ({ one, many }) => ({
   project: one(projects, { fields: [runs.projectId], references: [projects.id] }),
   executions: many(testExecutions),
@@ -133,6 +156,11 @@ export const testAttachmentsRelations = relations(testAttachments, ({ one }) => 
   }),
 }));
 
+export const specSourcesRelations = relations(specSources, ({ one }) => ({
+  run: one(runs, { fields: [specSources.runId], references: [runs.id] }),
+}));
+
 export type Run = typeof runs.$inferSelect;
 export type TestExecution = typeof testExecutions.$inferSelect;
 export type TestAttachment = typeof testAttachments.$inferSelect;
+export type SpecSource = typeof specSources.$inferSelect;

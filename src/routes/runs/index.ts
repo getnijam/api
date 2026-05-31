@@ -9,18 +9,22 @@ import { registerListRunFilters } from './list-run-filters.js';
 import { registerGetRun } from './get-run.js';
 import { registerGetRunFileTests } from './get-run-file-tests.js';
 import { registerGetArtifactUrl } from './get-artifact-url.js';
+import { registerUploadRunSource } from './upload-source.js';
+import { registerGetRunSource } from './get-source.js';
 
 /** Register every run/ingest route on the app. */
 export function registerRunRoutes(app: OpenAPIHono<AppEnv>): void {
-  // Ingest (open / unauthenticated for v0.1)
+  // Ingest (authenticated via Bearer secret key)
   registerCreateRun(app);
   registerFinalizeRun(app);
   registerCreateExecutions(app);
   registerUploadArtifact(app);
+  registerUploadRunSource(app);
   // Read (session-authed, membership-scoped)
   registerListRunFilters(app);
   registerListRuns(app);
   registerGetRun(app);
   registerGetRunFileTests(app);
   registerGetArtifactUrl(app);
+  registerGetRunSource(app);
 }

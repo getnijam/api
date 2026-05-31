@@ -62,6 +62,7 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
             retry: e.retry,
             errorMessage: e.errorMessage,
             shardIndex: shardIndex ?? null,
+            line: e.line ?? null,
             startedAt: new Date(e.startedAt),
           })),
         )
