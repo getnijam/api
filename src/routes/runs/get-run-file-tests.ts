@@ -83,6 +83,7 @@ export function registerGetRunFileTests(app: OpenAPIHono<AppEnv>): void {
             status: a.status,
             durationMs: a.durationMs,
             errorMessage: a.errorMessage,
+            shardIndex: a.shardIndex,
             startedAt: a.startedAt.toISOString(),
             artifacts: await Promise.all(a.attachments.map(presignArtifact)),
           })),

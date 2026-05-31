@@ -17,6 +17,12 @@ export const CreateRunBody = z
     ciProvider: z.string().optional(),
     ciRunId: z.string().optional(),
     ciRunUrl: z.string().optional(),
+    // Shard clubbing: ciRunId + ciRunAttempt form the correlation key so every
+    // matrix shard of one CI run joins the same Nijam run; shardTotal/shardIndex
+    // come from Playwright's `config.shard`.
+    ciRunAttempt: z.string().optional(),
+    shardIndex: z.number().int().optional(),
+    shardTotal: z.number().int().optional(),
   })
   .openapi('CreateRunBody');
 
@@ -33,6 +39,8 @@ export const FinalizeRunBody = z
     status: z.enum(['passed', 'failed', 'timedout', 'interrupted']),
     finishedAt: z.string().datetime(),
     stats: RunStatsBody,
+    // Which shard is finalizing — the run completes only once every shard reports.
+    shardIndex: z.number().int().optional(),
   })
   .openapi('FinalizeRunBody');
 
@@ -53,6 +61,8 @@ const ExecutionInput = z.object({
 export const CreateExecutionsBody = z
   .object({
     executions: z.array(ExecutionInput).max(500),
+    // The shard this batch came from (a batch is always one process/shard).
+    shardIndex: z.number().int().optional(),
   })
   .openapi('CreateExecutionsBody');
 
@@ -92,6 +102,8 @@ export const RunSummary = z
     startedAt: z.string().datetime(),
     finishedAt: z.string().datetime().nullable(),
     stats: RunStats,
+    /** Number of CI matrix shards clubbed into this run; null/1 = not sharded. */
+    shardTotal: z.number().int().nullable(),
     createdAt: z.string().datetime(),
   })
   .openapi('RunSummary');
@@ -172,6 +184,8 @@ export const AttemptSummary = z
     status: z.string(),
     durationMs: z.number().int(),
     errorMessage: z.string().nullable(),
+    /** CI matrix shard that ran this attempt; null = not sharded. */
+    shardIndex: z.number().int().nullable(),
     startedAt: z.string().datetime(),
     artifacts: z.array(ArtifactSummary),
   })
@@ -225,6 +239,7 @@ export function serializeRun(run: Run, projectName: string): z.infer<typeof RunS
     startedAt: run.startedAt.toISOString(),
     finishedAt: run.finishedAt ? run.finishedAt.toISOString() : null,
     stats,
+    shardTotal: run.shardTotal,
     createdAt: run.createdAt.toISOString(),
   };
 }

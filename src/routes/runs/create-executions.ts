@@ -30,7 +30,7 @@ const createExecutionsRoute = createRoute({
 export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
   app.openapi(createExecutionsRoute, async (c) => {
     const { id: runId } = c.req.valid('param');
-    const { executions } = c.req.valid('json');
+    const { executions, shardIndex } = c.req.valid('json');
     const key = c.get('secretKey');
 
     const run = await db.query.runs.findFirst({
@@ -61,6 +61,7 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
             durationMs: e.durationMs,
             retry: e.retry,
             errorMessage: e.errorMessage,
+            shardIndex: shardIndex ?? null,
             startedAt: new Date(e.startedAt),
           })),
         )

@@ -1,5 +1,5 @@
 import { createRoute } from '@hono/zod-openapi';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { projects, runs, secretKeys } from '../../db/schema/index.js';
@@ -39,7 +39,13 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
     // Record last-used at run start (once per run — cheap; avoids a write per execution/artifact).
     await db.update(secretKeys).set({ lastUsedAt: new Date() }).where(eq(secretKeys.id, key.id));
 
-    const [run] = await db
+    // Shard clubbing: all matrix shards of one CI run share this key, so the first
+    // shard inserts the run and the rest get the same id back. `<ciRunId>#<attempt>`
+    // keeps re-runs (same run id, new attempt) separate. No CI id → null key →
+    // one run per process (NULLs are distinct in the unique index).
+    const groupKey = body.ciRunId ? `${body.ciRunId}#${body.ciRunAttempt ?? '1'}` : null;
+
+    const [inserted] = await db
       .insert(runs)
       .values({
         projectId: body.projectId,
@@ -54,9 +60,22 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
         ciProvider: body.ciProvider,
         ciRunId: body.ciRunId,
         ciRunUrl: body.ciRunUrl,
+        groupKey,
+        shardTotal: body.shardTotal,
       })
+      .onConflictDoNothing({ target: [runs.projectId, runs.groupKey] })
       .returning();
 
-    return c.json({ id: run!.id }, 201);
+    // Conflict → another shard already opened this run; fetch the shared id.
+    const run =
+      inserted ??
+      (groupKey
+        ? await db.query.runs.findFirst({
+            where: and(eq(runs.projectId, body.projectId), eq(runs.groupKey, groupKey)),
+          })
+        : undefined);
+
+    if (!run) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
+    return c.json({ id: run.id }, 201);
   });
 }

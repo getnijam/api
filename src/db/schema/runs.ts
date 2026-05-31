@@ -1,4 +1,4 @@
-import { pgTable, text, integer, timestamp, uuid, index } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, timestamp, uuid, index, unique } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { projects } from './projects.js';
 
@@ -11,6 +11,15 @@ export const runs = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     status: text('status').notNull().default('running'), // running|passed|failed|timedout|interrupted
     environment: text('environment'),
+
+    // Shard clubbing: all matrix shards of one CI run share a group_key
+    // (e.g. `<ciRunId>#<attempt>`), so createRun get-or-creates a single run.
+    // Null for non-CI runs → one run per process (NULLs are distinct in the
+    // unique index). shardTotal/shardsReported drive completion: the run stays
+    // 'running' until every shard index has finalized.
+    groupKey: text('group_key'),
+    shardTotal: integer('shard_total'),
+    shardsReported: integer('shards_reported').array().notNull().default([]),
 
     // Git identity
     commitSha: text('commit_sha'),
@@ -42,6 +51,9 @@ export const runs = pgTable(
   (t) => ({
     startedAtIdx: index().on(t.startedAt),
     projectIdx: index().on(t.projectId),
+    // Correlation key for shard clubbing. NULL group_key rows are distinct, so
+    // only CI runs dedup; createRun upserts on this.
+    groupKeyUnique: unique().on(t.projectId, t.groupKey),
   }),
 );
 
@@ -67,6 +79,8 @@ export const testExecutions = pgTable(
     durationMs: integer('duration_ms').notNull(),
     retry: integer('retry').notNull(),
     errorMessage: text('error_message'),
+    // Which CI matrix shard produced this attempt (null = not sharded).
+    shardIndex: integer('shard_index'),
     startedAt: timestamp('started_at').notNull(),
 
     createdAt: timestamp('created_at').notNull().defaultNow(),
