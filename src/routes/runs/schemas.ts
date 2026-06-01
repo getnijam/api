@@ -136,11 +136,18 @@ export const RunListResponse = z
   })
   .openapi('RunListResponse');
 
-/** Distinct branches + authors across a project's runs, for the filter selects. */
+/** Sentinel `environment` filter value matching runs with no environment set. */
+export const UNSET_ENV = '(unset)';
+
+/** Distinct branches + authors + environments across a project's runs, for the filter selects. */
 export const RunFiltersResponse = z
   .object({
     branches: z.array(z.string()),
     users: z.array(z.object({ email: z.string(), name: z.string().nullable() })),
+    /** Distinct non-null environment tags reported by runs. */
+    environments: z.array(z.string()),
+    /** Whether any run has no environment (drives the "Unset" filter option). */
+    hasUnset: z.boolean(),
   })
   .openapi('RunFiltersResponse');
 

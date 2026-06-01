@@ -1,5 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { and, count, desc, eq, gt, inArray, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { runs } from '../../db/schema/index.js';
@@ -7,7 +7,7 @@ import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { findProjectForMember } from '../../services/org.js';
 import type { AppEnv } from '../../lib/types.js';
-import { RunListResponse, RunStatusFilter, serializeRun } from './schemas.js';
+import { RunListResponse, RunStatusFilter, UNSET_ENV, serializeRun } from './schemas.js';
 
 const FAILED_STATUSES = ['failed', 'timedout', 'interrupted'] as const;
 
@@ -15,6 +15,8 @@ const ListQuery = z.object({
   status: RunStatusFilter.optional().default('all'),
   branch: z.string().optional(),
   user: z.string().optional(),
+  /** Exact environment tag, or the `(unset)` sentinel for runs with none. */
+  environment: z.string().optional(),
   page: z.coerce.number().int().min(1).optional().default(1),
   pageSize: z.coerce.number().int().min(1).max(100).optional().default(20),
 });
@@ -37,7 +39,7 @@ const listProjectRunsRoute = createRoute({
 export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
   app.openapi(listProjectRunsRoute, async (c) => {
     const { projectId } = c.req.valid('param');
-    const { status, branch, user, page, pageSize } = c.req.valid('query');
+    const { status, branch, user, environment, page, pageSize } = c.req.valid('query');
 
     // Access via org membership; not-a-member is indistinguishable from missing.
     const project = await findProjectForMember(projectId, c.get('user').id);
@@ -51,6 +53,8 @@ export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
     else if (status === 'failed') conditions.push(inArray(runs.status, [...FAILED_STATUSES]));
     if (branch) conditions.push(eq(runs.branch, branch));
     if (user) conditions.push(eq(runs.authorEmail, user));
+    if (environment === UNSET_ENV) conditions.push(isNull(runs.environment));
+    else if (environment) conditions.push(eq(runs.environment, environment));
     const where = and(...conditions);
 
     const totalRows = await db.select({ total: count() }).from(runs).where(where);

@@ -44,12 +44,23 @@ export function registerListRunFilters(app: OpenAPIHono<AppEnv>): void {
       .where(and(eq(runs.projectId, projectId), isNotNull(runs.authorEmail)))
       .orderBy(runs.authorEmail);
 
+    // Distinct environments (incl. the null row, so we can flag "unset").
+    const envRows = await db
+      .selectDistinct({ environment: runs.environment })
+      .from(runs)
+      .where(eq(runs.projectId, projectId))
+      .orderBy(runs.environment);
+
     return c.json(
       {
         branches: branchRows.map((r) => r.branch!).filter(Boolean),
         users: userRows
           .filter((r) => r.email !== null)
           .map((r) => ({ email: r.email!, name: r.name })),
+        environments: envRows
+          .map((r) => r.environment)
+          .filter((e): e is string => e !== null),
+        hasUnset: envRows.some((r) => r.environment === null),
       },
       200,
     );
