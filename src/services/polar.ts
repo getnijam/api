@@ -51,6 +51,24 @@ export async function createPortalUrl(orgId: string): Promise<string> {
   return session.customerPortalUrl;
 }
 
+/**
+ * Push a usage event to Polar's meter for a Pro org — one event per ingest batch,
+ * summed by the `test_result` meter via `metadata.units`. **Soft-fails** (never
+ * breaks ingest; the local counter still records). The deterministic `externalId`
+ * lets Polar dedupe a retried/redelivered push. Caller gates on `billingConfigured()`.
+ */
+export async function ingestUsage(orgId: string, units: number, externalId: string): Promise<void> {
+  if (units <= 0) return;
+  try {
+    await getPolar().events.ingest({
+      events: [{ name: 'test_result', externalCustomerId: orgId, externalId, metadata: { units } }],
+    });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    console.warn(`[nijam] polar events.ingest failed for org ${orgId}: ${reason}`);
+  }
+}
+
 /** Minimal shape we read off a Polar subscription payload (resilient to SDK churn). */
 export interface SubscriptionPayload {
   id: string;
@@ -58,6 +76,9 @@ export interface SubscriptionPayload {
   customerId: string;
   customer?: { externalId?: string | null } | null;
   metadata?: Record<string, unknown> | null;
+  /** The current Polar billing period — mirrored onto the org so Pro usage tracks the invoice. */
+  currentPeriodStart?: string | Date | null;
+  currentPeriodEnd?: string | Date | null;
 }
 
 export interface PolarWebhookEvent {

@@ -16,8 +16,11 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
   pro: { testsIncluded: 10_000, seats: Number.POSITIVE_INFINITY, retentionDays: 90 },
 };
 
-/** Pro overage: $10 per 10,000 test results beyond the included 10,000. */
-export const PRO_OVERAGE = { block: 10_000, cents: 1000 } as const;
+/** Pro base subscription: $20/mo (fixed price), in cents. */
+export const PRO_BASE_CENTS = 2000;
+
+/** Pro overage: $20 per 10,000 test results beyond the included 10,000 ($0.002/test, linear). */
+export const PRO_OVERAGE = { block: 10_000, cents: 2000 } as const;
 
 /**
  * Max organizations a single user may create (anti-abuse: stops farming the free
@@ -31,7 +34,14 @@ export function planLimits(plan: string): PlanLimits {
   return PLAN_LIMITS[plan === 'pro' ? 'pro' : 'free'];
 }
 
-/** Pro monthly charge in cents for a test count: $10 × ceil(tests / 10k), min $10. */
+/**
+ * Estimated Pro charge for the period in cents: the $20 base plus **linear**
+ * overage on usage beyond the included 10,000 ($0.002/test). Matches Polar's
+ * per-unit metered price (Polar has no stepped/package pricing). e.g. 10k → $20,
+ * 15k → $30, 35k → $70.
+ */
 export function proChargeCents(tests: number): number {
-  return Math.max(1, Math.ceil(tests / PRO_OVERAGE.block)) * PRO_OVERAGE.cents;
+  const overageUnits = Math.max(0, tests - PLAN_LIMITS.pro.testsIncluded);
+  const overageCents = Math.round((overageUnits * PRO_OVERAGE.cents) / PRO_OVERAGE.block);
+  return PRO_BASE_CENTS + overageCents;
 }

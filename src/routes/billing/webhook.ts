@@ -14,6 +14,9 @@ import { updateOrgBilling } from '../../services/billing.js';
 // subscription is still active until Polar emits `subscription.revoked`.
 const PRO_STATUSES = new Set(['active', 'trialing', 'past_due', 'canceled']);
 
+/** Coerce a Polar period value (ISO string or Date) to a Date, or null. */
+const toDate = (v: string | Date | null | undefined): Date | null => (v ? new Date(v) : null);
+
 export function registerBillingWebhook(app: OpenAPIHono<AppEnv>): void {
   // Raw body + Standard Webhooks signature. Kept off the OpenAPI spec (the FE
   // never calls it) and out of auth — Polar authenticates via the signature.
@@ -42,6 +45,9 @@ export function registerBillingWebhook(app: OpenAPIHono<AppEnv>): void {
             plan: 'free',
             billingStatus: 'revoked',
             polarSubscriptionId: null,
+            // Drop the Pro billing window → usage reverts to the anniversary cycle.
+            billingCycleStart: null,
+            billingCycleEnd: null,
           });
         } else {
           await updateOrgBilling(orgId, {
@@ -49,6 +55,9 @@ export function registerBillingWebhook(app: OpenAPIHono<AppEnv>): void {
             billingStatus: sub.status,
             polarCustomerId: sub.customerId,
             polarSubscriptionId: sub.id,
+            // Mirror the Polar billing period so Pro usage + reset track the invoice.
+            billingCycleStart: toDate(sub.currentPeriodStart),
+            billingCycleEnd: toDate(sub.currentPeriodEnd),
           });
         }
       }

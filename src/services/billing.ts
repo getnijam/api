@@ -44,13 +44,40 @@ export function billingPeriod(anchor: Date, now = new Date()): { start: Date; en
   return { start: anniversary(k), end: anniversary(k + 1) };
 }
 
-/** Get-or-create the current usage-period row for an org (anniversary cycle). */
+interface WindowOrg {
+  plan: string;
+  createdAt: Date;
+  billingCycleStart: Date | null;
+  billingCycleEnd: Date | null;
+}
+
+/**
+ * The usage window for an org. Pro orgs follow their Polar subscription billing
+ * period (mirrored onto the org from the subscription webhook) so usage + reset
+ * track the invoice; everyone else uses the creation-anniversary cycle. One
+ * helper for both `getUsagePeriod` and `checkTestCap` so they never diverge.
+ */
+function currentWindow(org: WindowOrg | undefined): { start: Date; end: Date } {
+  if (org?.plan === 'pro' && org.billingCycleStart && org.billingCycleEnd) {
+    return { start: org.billingCycleStart, end: org.billingCycleEnd };
+  }
+  return billingPeriod(org?.createdAt ?? new Date());
+}
+
+const WINDOW_COLUMNS = {
+  plan: true,
+  createdAt: true,
+  billingCycleStart: true,
+  billingCycleEnd: true,
+} as const;
+
+/** Get-or-create the current usage-period row for an org. */
 export async function getUsagePeriod(orgId: string): Promise<OrgUsagePeriod> {
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
-    columns: { createdAt: true },
+    columns: WINDOW_COLUMNS,
   });
-  const { start, end } = billingPeriod(org?.createdAt ?? new Date());
+  const { start, end } = currentWindow(org);
   const inserted = await db
     .insert(orgUsagePeriods)
     .values({ orgId, periodStart: start, periodEnd: end })
@@ -77,16 +104,14 @@ export interface TestCap {
 export async function checkTestCap(orgId: string): Promise<TestCap> {
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
-    columns: { plan: true, createdAt: true },
+    columns: WINDOW_COLUMNS,
   });
   const plan = org?.plan ?? 'free';
   const period = await getUsagePeriod(orgId);
   const limit = planLimits(plan).testsIncluded;
-  // Derive the reset boundary from `createdAt` (DB now(), always stored as true
-  // UTC) rather than the stored `periodEnd`, which a non-UTC process would have
-  // written tz-shifted into the timestamp-without-tz column. `billingPeriod` is
-  // pure UTC, so this is correct regardless of where the API runs.
-  const { end } = billingPeriod(org?.createdAt ?? new Date());
+  // Same window as getUsagePeriod (Pro → Polar billing period, else anniversary).
+  // `over` is Free-only: Pro is intentionally uncapped (overage flows to Polar).
+  const { end } = currentWindow(org);
   return {
     plan,
     used: period.testResults,
@@ -140,6 +165,8 @@ export interface OrgBillingFields {
   billingStatus?: string | null;
   polarCustomerId?: string | null;
   polarSubscriptionId?: string | null;
+  billingCycleStart?: Date | null;
+  billingCycleEnd?: Date | null;
 }
 
 /**

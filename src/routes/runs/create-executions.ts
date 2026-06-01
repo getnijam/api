@@ -1,12 +1,14 @@
+import { createHash } from 'node:crypto';
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
-import { runs, testExecutions } from '../../db/schema/index.js';
+import { orgs, runs, testExecutions } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
 import { keyAllowsProject } from '../../services/secret-keys.js';
 import { checkTestCap, addTestResults, billingEnforced } from '../../services/billing.js';
+import { billingConfigured, ingestUsage } from '../../services/polar.js';
 import type { AppEnv } from '../../lib/types.js';
 import { CreateExecutionsBody, OkResponse } from './schemas.js';
 
@@ -81,6 +83,23 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
 
       // Bill only newly-stored rows, so retried batches don't double-count.
       await addTestResults(run.project.orgId, inserted.length);
+
+      // Pro orgs: meter usage to Polar (overage billed in arrears). Free orgs
+      // aren't Polar customers, so skip. Soft-fail inside `ingestUsage`. The
+      // deterministic externalId (hash of the stored ids) lets Polar dedupe a
+      // retried push; a re-sent batch stores 0 new rows here, so it never reaches this.
+      if (inserted.length > 0 && billingConfigured()) {
+        const org = await db.query.orgs.findFirst({
+          where: eq(orgs.id, run.project.orgId),
+          columns: { plan: true },
+        });
+        if (org?.plan === 'pro') {
+          const externalId = createHash('sha256')
+            .update(inserted.map((r) => r.id).sort().join(','))
+            .digest('hex');
+          await ingestUsage(run.project.orgId, inserted.length, externalId);
+        }
+      }
     }
 
     // Flag the run as failing the moment a non-passing/non-skipped attempt lands,

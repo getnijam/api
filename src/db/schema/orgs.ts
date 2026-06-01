@@ -19,6 +19,11 @@ export const orgs = pgTable('orgs', {
   polarCustomerId: text('polar_customer_id'),
   polarSubscriptionId: text('polar_subscription_id'),
   billingStatus: text('billing_status'),
+  // Pro orgs: the current Polar subscription billing period, mirrored from the
+  // subscription webhook. Drives the usage cycle/reset for Pro (so it follows the
+  // invoice, not the org's creation anniversary). Null on Free / once revoked.
+  billingCycleStart: timestamp('billing_cycle_start'),
+  billingCycleEnd: timestamp('billing_cycle_end'),
   // Who created this org — used for the per-user org-creation cap (anti-abuse;
   // perms stay flat otherwise). Nullable: legacy orgs predate it, and the FK
   // nulls out if the creator's user is deleted (the org itself persists).
