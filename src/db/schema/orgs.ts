@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, uuid, index, unique } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, uuid, integer, boolean, index, unique } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { users } from './auth.js';
 import { projects } from './projects.js';
@@ -13,6 +13,16 @@ export const orgs = pgTable('orgs', {
   logoObjectKey: text('logo_object_key'),
   logoContentType: text('logo_content_type'),
   logoUpdatedAt: timestamp('logo_updated_at'),
+  // Billing (Polar, Merchant of Record). plan: 'free' | 'pro'.
+  // billingStatus mirrors the Polar subscription: active | past_due | canceled | null.
+  plan: text('plan').notNull().default('free'),
+  polarCustomerId: text('polar_customer_id'),
+  polarSubscriptionId: text('polar_subscription_id'),
+  billingStatus: text('billing_status'),
+  // Who created this org — used for the per-user org-creation cap (anti-abuse;
+  // perms stay flat otherwise). Nullable: legacy orgs predate it, and the FK
+  // nulls out if the creator's user is deleted (the org itself persists).
+  createdByUserId: uuid('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
@@ -61,12 +71,40 @@ export const orgInvitations = pgTable(
   }),
 );
 
+// Per-org, per-billing-month test-result usage. The local source of truth for
+// the free cap + live usage UI; the Polar meter is what actually bills Pro orgs.
+export const orgUsagePeriods = pgTable(
+  'org_usage_periods',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    periodStart: timestamp('period_start').notNull(),
+    periodEnd: timestamp('period_end').notNull(),
+    // Count of test_executions rows ingested this period (retries/shards included).
+    testResults: integer('test_results').notNull().default(0),
+    syncedToPolar: boolean('synced_to_polar').notNull().default(false),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    orgPeriodIdx: index().on(t.orgId, t.periodStart),
+    uniqueOrgPeriod: unique().on(t.orgId, t.periodStart),
+  }),
+);
+
 // Lazy `() =>` references + relations callbacks keep the orgs↔projects import
 // cycle safe (Drizzle resolves them after both modules load).
 export const orgsRelations = relations(orgs, ({ many }) => ({
   members: many(orgMembers),
   projects: many(projects),
   invitations: many(orgInvitations),
+  usagePeriods: many(orgUsagePeriods),
+}));
+
+export const orgUsagePeriodsRelations = relations(orgUsagePeriods, ({ one }) => ({
+  org: one(orgs, { fields: [orgUsagePeriods.orgId], references: [orgs.id] }),
 }));
 
 export const orgMembersRelations = relations(orgMembers, ({ one }) => ({
@@ -85,3 +123,4 @@ export const orgInvitationsRelations = relations(orgInvitations, ({ one }) => ({
 export type Org = typeof orgs.$inferSelect;
 export type OrgMember = typeof orgMembers.$inferSelect;
 export type OrgInvitation = typeof orgInvitations.$inferSelect;
+export type OrgUsagePeriod = typeof orgUsagePeriods.$inferSelect;

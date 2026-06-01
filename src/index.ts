@@ -17,6 +17,7 @@ import { registerOrgRoutes } from './routes/orgs/index.js';
 import { registerProjectRoutes } from './routes/projects/index.js';
 import { registerRunRoutes } from './routes/runs/index.js';
 import { registerSecretKeyRoutes } from './routes/secret-keys/index.js';
+import { registerBillingRoutes } from './routes/billing/index.js';
 
 const app = new OpenAPIHono<AppEnv>({
   // Turn every zod validation failure into the standard error envelope.
@@ -56,6 +57,7 @@ registerOrgRoutes(app);
 registerProjectRoutes(app);
 registerRunRoutes(app);
 registerSecretKeyRoutes(app);
+registerBillingRoutes(app);
 
 // OpenAPI spec — drives the frontend Hey API codegen.
 app.doc('/openapi.json', {

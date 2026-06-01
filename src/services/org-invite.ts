@@ -5,6 +5,7 @@ import type { OrgInvitation, User } from '../db/schema/index.js';
 import { generateToken, hashToken } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
 import { sendOrgInviteEmail } from './email.js';
+import { seatUsage, billingEnforced } from './billing.js';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -105,6 +106,14 @@ export async function inviteToOrg(
       .returning();
     invite = updated!;
   } else {
+    // A new invite reserves a future seat — block if the plan is full
+    // (members + outstanding invites). Reissues above don't add a seat.
+    if (billingEnforced()) {
+      const seats = await seatUsage(orgId);
+      if (seats.members + seats.pending >= seats.limit) {
+        throw new HttpError(402, 'SEAT_LIMIT_REACHED');
+      }
+    }
     const [inserted] = await db
       .insert(orgInvitations)
       .values({ orgId, email, tokenHash, invitedByUserId, expiresAt })
@@ -171,6 +180,18 @@ export async function acceptInvite(
   if (!inv.acceptedAt && inv.expiresAt < new Date()) throw new HttpError(400, 'INVITE_EXPIRED');
   if (user.email.toLowerCase() !== inv.email.toLowerCase()) {
     throw new HttpError(403, 'INVITE_EMAIL_MISMATCH');
+  }
+
+  // A new member takes a seat — block if the plan is full. Re-accepting as an
+  // existing member is a no-op below and skips this check.
+  if (billingEnforced()) {
+    const alreadyMember = await db.query.orgMembers.findFirst({
+      where: and(eq(orgMembers.orgId, inv.orgId), eq(orgMembers.userId, user.id)),
+    });
+    if (!alreadyMember) {
+      const seats = await seatUsage(inv.orgId);
+      if (seats.members >= seats.limit) throw new HttpError(402, 'SEAT_LIMIT_REACHED');
+    }
   }
 
   await db.transaction(async (tx) => {

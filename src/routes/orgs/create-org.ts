@@ -17,6 +17,7 @@ const createOrgRoute = createRoute({
   responses: {
     201: { content: { 'application/json': { schema: OrgResponse } }, description: 'Created' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Per-account organization limit reached' },
   },
 });
 

@@ -67,6 +67,12 @@ export const ErrorCodes = {
   ARTIFACT_UPLOAD_FAILED: 'ARTIFACT_UPLOAD_FAILED',
   ARTIFACT_NOT_FOUND: 'ARTIFACT_NOT_FOUND',
 
+  // Billing / plan limits
+  USAGE_LIMIT_REACHED: 'USAGE_LIMIT_REACHED',
+  SEAT_LIMIT_REACHED: 'SEAT_LIMIT_REACHED',
+  ORG_LIMIT_REACHED: 'ORG_LIMIT_REACHED',
+  BILLING_NOT_CONFIGURED: 'BILLING_NOT_CONFIGURED',
+
   // Generic
   RATE_LIMITED: 'RATE_LIMITED',
   NOT_FOUND: 'NOT_FOUND',
@@ -119,6 +125,12 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   ARTIFACT_TOO_LARGE: 'This artifact is too large to upload.',
   ARTIFACT_UPLOAD_FAILED: 'We could not store the artifact. Please try again.',
   ARTIFACT_NOT_FOUND: 'We could not find that artifact.',
+  USAGE_LIMIT_REACHED:
+    "You've reached the Free plan's monthly test limit. Upgrade to Pro to keep reporting.",
+  SEAT_LIMIT_REACHED:
+    'The Free plan is limited to 2 members. Upgrade to Pro for unlimited members.',
+  ORG_LIMIT_REACHED: 'You can create up to 2 organizations per account.',
+  BILLING_NOT_CONFIGURED: 'Billing is not available right now. Please try again later.',
   RATE_LIMITED: 'Too many attempts. Please try again in a few minutes.',
   NOT_FOUND: 'The requested resource was not found.',
   INTERNAL_ERROR: 'Something went wrong on our end. Please try again.',

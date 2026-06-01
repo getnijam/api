@@ -68,3 +68,28 @@ export function blankToNull(v: string | undefined): string | null {
   const t = v?.trim();
   return t ? t : null;
 }
+
+/** Plan, usage, and limits for an org's billing settings page. */
+export const BillingResponse = z
+  .object({
+    plan: z.string(), // 'free' | 'pro'
+    status: z.string().nullable(), // Polar subscription status, or null on Free
+    retentionDays: z.number().int(),
+    usage: z.object({ tests: z.number().int(), seats: z.number().int() }),
+    /** `seats: null` means unlimited (Pro). */
+    limits: z.object({ tests: z.number().int(), seats: z.number().int().nullable() }),
+    /** Estimated charge for the current period, in cents (0 on Free). */
+    estimateCents: z.number().int(),
+    /** When the current usage window rolls over (next anniversary of the org's creation day). */
+    resetsAt: z.string().datetime(),
+    /** A Free org at/over its monthly test limit (drives the usage banner). */
+    over: z.boolean(),
+    /** Whether caps actually block ingestion right now (`BILLING_ENFORCED`). */
+    enforced: z.boolean(),
+  })
+  .openapi('BillingResponse');
+
+/** A hosted Polar URL (checkout or customer portal) for the client to redirect to. */
+export const BillingRedirectResponse = z
+  .object({ url: z.string().url() })
+  .openapi('BillingRedirectResponse');

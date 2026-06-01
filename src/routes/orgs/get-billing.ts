@@ -1,0 +1,52 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { ApiErrorSchema } from '../../lib/errors.js';
+import { requireAuth } from '../../middleware/require-auth.js';
+import { getOrgForMember } from '../../services/org.js';
+import { checkTestCap, seatUsage, billingEnforced } from '../../services/billing.js';
+import { planLimits, proChargeCents } from '../../lib/plans.js';
+import type { AppEnv } from '../../lib/types.js';
+import { BillingResponse } from './schemas.js';
+
+const getBillingRoute = createRoute({
+  method: 'get',
+  path: '/v1/orgs/{orgId}/billing',
+  operationId: 'getOrgBilling',
+  tags: ['orgs'],
+  summary: "Current plan, usage, and limits for an organization",
+  middleware: [requireAuth] as const,
+  request: { params: z.object({ orgId: z.string().uuid() }) },
+  responses: {
+    200: { content: { 'application/json': { schema: BillingResponse } }, description: 'OK' },
+    401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Organization not found' },
+  },
+});
+
+export function registerGetOrgBilling(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(getBillingRoute, async (c) => {
+    const { orgId } = c.req.valid('param');
+    const org = await getOrgForMember(orgId, c.get('user').id); // 404 if not a member
+    const limits = planLimits(org.plan);
+    const cap = await checkTestCap(orgId);
+    const seats = await seatUsage(orgId);
+
+    return c.json(
+      {
+        plan: org.plan,
+        status: org.billingStatus,
+        retentionDays: limits.retentionDays,
+        usage: { tests: cap.used, seats: seats.members },
+        limits: {
+          tests: limits.testsIncluded,
+          seats: Number.isFinite(limits.seats) ? limits.seats : null,
+        },
+        estimateCents: org.plan === 'pro' ? proChargeCents(cap.used) : 0,
+        resetsAt: cap.resetsAt.toISOString(),
+        over: cap.over,
+        enforced: billingEnforced(),
+      },
+      200,
+    );
+  });
+}

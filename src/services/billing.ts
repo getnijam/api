@@ -1,0 +1,154 @@
+import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { orgs, orgMembers, orgInvitations, orgUsagePeriods } from '../db/schema/index.js';
+import type { OrgUsagePeriod } from '../db/schema/index.js';
+import { planLimits } from '../lib/plans.js';
+
+/**
+ * Whether plan caps actually *block* (the 402s). Off by default so this code is
+ * safe to ship to prod before the upgrade path (Phase B) exists — usage is still
+ * counted, but nothing is rejected. Flip `BILLING_ENFORCED=true` once users can
+ * upgrade. Read at call time to avoid env import-order surprises.
+ */
+export function billingEnforced(): boolean {
+  return process.env.BILLING_ENFORCED === 'true';
+}
+
+/**
+ * The anniversary-based usage window containing `now`, anchored on `anchor`'s
+ * day-of-month (the org's creation day). Boundaries are midnight UTC on the
+ * anniversary day — an org created Jan 15 resets on the 15th of each month, not
+ * the 1st. Short months clamp to their last day (Jan 31 → Feb 28 → Mar 31, then
+ * back to the 31st), the standard billing-cycle behaviour.
+ */
+export function billingPeriod(anchor: Date, now = new Date()): { start: Date; end: Date } {
+  const aYear = anchor.getUTCFullYear();
+  const aMonth = anchor.getUTCMonth();
+  const aDay = anchor.getUTCDate();
+
+  // The k-th anniversary boundary (midnight UTC), clamping the day to the target
+  // month's length while always referencing the original anchor day.
+  const anniversary = (k: number): Date => {
+    const total = aMonth + k;
+    const year = aYear + Math.floor(total / 12);
+    const month = ((total % 12) + 12) % 12;
+    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month, Math.min(aDay, daysInMonth)));
+  };
+
+  // Estimate the cycle index from the month delta, then correct for day/length
+  // clamping (the true boundary can sit ±1 month off the estimate).
+  let k = (now.getUTCFullYear() - aYear) * 12 + (now.getUTCMonth() - aMonth);
+  while (anniversary(k) > now) k--;
+  while (anniversary(k + 1) <= now) k++;
+  return { start: anniversary(k), end: anniversary(k + 1) };
+}
+
+/** Get-or-create the current usage-period row for an org (anniversary cycle). */
+export async function getUsagePeriod(orgId: string): Promise<OrgUsagePeriod> {
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { createdAt: true },
+  });
+  const { start, end } = billingPeriod(org?.createdAt ?? new Date());
+  const inserted = await db
+    .insert(orgUsagePeriods)
+    .values({ orgId, periodStart: start, periodEnd: end })
+    .onConflictDoNothing({ target: [orgUsagePeriods.orgId, orgUsagePeriods.periodStart] })
+    .returning();
+  if (inserted[0]) return inserted[0];
+  const existing = await db.query.orgUsagePeriods.findFirst({
+    where: and(eq(orgUsagePeriods.orgId, orgId), eq(orgUsagePeriods.periodStart, start)),
+  });
+  return existing!;
+}
+
+export interface TestCap {
+  plan: string;
+  used: number;
+  limit: number;
+  /** A Free org that's at/over its monthly test limit — ingestion should pause. */
+  over: boolean;
+  /** When the current usage window rolls over (the next anniversary boundary). */
+  resetsAt: Date;
+}
+
+/** This period's test usage + whether a Free org has hit its cap. */
+export async function checkTestCap(orgId: string): Promise<TestCap> {
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { plan: true, createdAt: true },
+  });
+  const plan = org?.plan ?? 'free';
+  const period = await getUsagePeriod(orgId);
+  const limit = planLimits(plan).testsIncluded;
+  // Derive the reset boundary from `createdAt` (DB now(), always stored as true
+  // UTC) rather than the stored `periodEnd`, which a non-UTC process would have
+  // written tz-shifted into the timestamp-without-tz column. `billingPeriod` is
+  // pure UTC, so this is correct regardless of where the API runs.
+  const { end } = billingPeriod(org?.createdAt ?? new Date());
+  return {
+    plan,
+    used: period.testResults,
+    limit,
+    over: plan === 'free' && period.testResults >= limit,
+    resetsAt: end,
+  };
+}
+
+/** Atomically add `n` test results to the org's current period (creating it if needed). */
+export async function addTestResults(orgId: string, n: number): Promise<void> {
+  if (n <= 0) return;
+  const period = await getUsagePeriod(orgId); // get-or-create the current cycle's row
+  await db
+    .update(orgUsagePeriods)
+    .set({ testResults: sql`${orgUsagePeriods.testResults} + ${n}`, updatedAt: new Date() })
+    .where(eq(orgUsagePeriods.id, period.id));
+}
+
+export interface SeatUsage {
+  plan: string;
+  members: number;
+  pending: number;
+  /** Plan seat limit (Infinity for Pro). */
+  limit: number;
+}
+
+/** Member + pending-invite counts vs the plan's seat limit. */
+export async function seatUsage(orgId: string): Promise<SeatUsage> {
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { plan: true },
+  });
+  const plan = org?.plan ?? 'free';
+  const [m] = await db.select({ n: count() }).from(orgMembers).where(eq(orgMembers.orgId, orgId));
+  const [p] = await db
+    .select({ n: count() })
+    .from(orgInvitations)
+    .where(
+      and(
+        eq(orgInvitations.orgId, orgId),
+        isNull(orgInvitations.acceptedAt),
+        gt(orgInvitations.expiresAt, new Date()),
+      ),
+    );
+  return { plan, members: Number(m?.n ?? 0), pending: Number(p?.n ?? 0), limit: planLimits(plan).seats };
+}
+
+export interface OrgBillingFields {
+  plan?: string;
+  billingStatus?: string | null;
+  polarCustomerId?: string | null;
+  polarSubscriptionId?: string | null;
+}
+
+/**
+ * Apply Polar subscription state to an org — the webhook's write path. Only the
+ * provided fields change. Idempotent: webhooks set absolute state, not deltas.
+ */
+export async function updateOrgBilling(orgId: string, fields: OrgBillingFields): Promise<void> {
+  await db
+    .update(orgs)
+    .set({ ...fields, updatedAt: new Date() })
+    .where(eq(orgs.id, orgId));
+}

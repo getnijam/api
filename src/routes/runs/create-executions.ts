@@ -6,6 +6,7 @@ import { runs, testExecutions } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
 import { keyAllowsProject } from '../../services/secret-keys.js';
+import { checkTestCap, addTestResults, billingEnforced } from '../../services/billing.js';
 import type { AppEnv } from '../../lib/types.js';
 import { CreateExecutionsBody, OkResponse } from './schemas.js';
 
@@ -23,6 +24,7 @@ const createExecutionsRoute = createRoute({
   responses: {
     200: { content: { 'application/json': { schema: OkResponse } }, description: 'OK' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Invalid or missing API key' },
+    402: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Free plan test limit reached' },
     404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Run not found' },
   },
 });
@@ -43,10 +45,18 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
     }
 
     if (executions.length > 0) {
+      // Plan enforcement: a Free org that's already at its monthly test limit
+      // pauses ingestion (the batch that *crosses* the limit is allowed through,
+      // so runs aren't half-stored; the next one is blocked). Pro is uncapped.
+      if (billingEnforced()) {
+        const cap = await checkTestCap(run.project.orgId);
+        if (cap.over) return c.json(apiError('USAGE_LIMIT_REACHED'), 402);
+      }
+
       // Client-provided ids are the PK; onConflictDoNothing makes a retried
       // batch idempotent. (Rename-stitching across runs is computed read-side
       // later by grouping on test_id, falling back to file+title_path.)
-      await db
+      const inserted = await db
         .insert(testExecutions)
         .values(
           executions.map((e) => ({
@@ -66,7 +76,11 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
             startedAt: new Date(e.startedAt),
           })),
         )
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ id: testExecutions.id });
+
+      // Bill only newly-stored rows, so retried batches don't double-count.
+      await addTestResults(run.project.orgId, inserted.length);
     }
 
     // Flag the run as failing the moment a non-passing/non-skipped attempt lands,

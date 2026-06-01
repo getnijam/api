@@ -50,6 +50,7 @@ New routes live in `src/routes/<domain>/`, are registered via a `registerXxx(app
 
 ## Env vars
 `DATABASE_URL` (required to boot) · `RESEND_API_KEY` + `EMAIL_FROM` (verification/reset emails; sender must be a Resend-verified domain) · `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY`/`R2_BUCKET`/`R2_ENDPOINT` (trace storage; R2 client is lazy so these are needed only when a trace is uploaded) · `WEB_URL` (CORS + email links) · `PORT` (default 8787) · `NODE_ENV`.
+- **Billing**: `BILLING_ENFORCED` (`'true'` makes the Free test/seat caps actually return 402; default off = count usage, never reject — the per-user org cap is always on regardless) · `POLAR_ACCESS_TOKEN`/`POLAR_SERVER` (`sandbox`|`production`)/`POLAR_PRODUCT_ID`/`POLAR_WEBHOOK_SECRET` (Polar checkout/portal/webhook; the Polar client is lazy — unset = checkout/portal return 503 `BILLING_NOT_CONFIGURED`, the rest of the app is unaffected).
 
 ## Guard rails — do NOT
 - ❌ **Dynamically `import()` anything — static top-level imports only.** If a module has import-time side effects (asserting env, building a client), make it side-effect-free and lazy-init inside its functions (memoized), as `services/storage.ts` does with `getR2()`.
