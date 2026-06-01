@@ -6,6 +6,7 @@ import { registerGetProject } from './get-project.js';
 import { registerUpdateProject } from './update-project.js';
 import { registerDeleteProject } from './delete-project.js';
 import { registerListProjectTests } from './list-tests.js';
+import { registerListProjectFlakyTests } from './list-flaky-tests.js';
 import { registerGetProjectTest } from './get-test.js';
 
 /** Register every project route on the app (all session-authed). */
@@ -16,5 +17,6 @@ export function registerProjectRoutes(app: OpenAPIHono<AppEnv>): void {
   registerUpdateProject(app);
   registerDeleteProject(app);
   registerListProjectTests(app);
+  registerListProjectFlakyTests(app);
   registerGetProjectTest(app);
 }

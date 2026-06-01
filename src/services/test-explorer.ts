@@ -77,6 +77,85 @@ export function buildProjectTests(
   return out;
 }
 
+// ---- Flaky tests (Phase 10) ----
+
+export interface FlakyTest extends ProjectTest {
+  /** Number of runs in the window where this test was flaky. */
+  flakeCount: number;
+  /** ISO time of the most recent flaky run — drives the sort. */
+  lastFlakeAt: string;
+}
+
+/**
+ * Flaky tests across a project's recent runs: any test that was flaky (final
+ * attempt passed after an earlier failure) in at least one of the `runs` window.
+ * `flakeCount` is how many of those runs it flaked in; the summary reflects the
+ * most recent run that ran it, status forced to `flaky`. Sorted most-recent
+ * flake first, then by flake count, then title.
+ */
+export function buildFlakyTests(
+  runs: { id: string; startedAt: Date }[],
+  execs: TestExecution[],
+): FlakyTest[] {
+  const runStartedAt = new Map(runs.map((r) => [r.id, r.startedAt.getTime()]));
+
+  // testId → runId → attempts
+  const byTest = new Map<string, Map<string, TestExecution[]>>();
+  for (const e of execs) {
+    let runsForTest = byTest.get(e.testId);
+    if (!runsForTest) byTest.set(e.testId, (runsForTest = new Map()));
+    const attempts = runsForTest.get(e.runId);
+    if (attempts) attempts.push(e);
+    else runsForTest.set(e.runId, [e]);
+  }
+
+  const out: FlakyTest[] = [];
+  for (const runsForTest of byTest.values()) {
+    let flakeCount = 0;
+    let lastFlakeTs = -1;
+    let latestRunId = '';
+    let latestTs = -1;
+    for (const [runId, group] of runsForTest) {
+      const ts = runStartedAt.get(runId) ?? -1;
+      if (ts > latestTs) {
+        latestTs = ts;
+        latestRunId = runId;
+      }
+      const attempts = group.slice().sort((a, b) => a.retry - b.retry);
+      if (testStatus(attempts) === 'flaky') {
+        flakeCount++;
+        if (ts > lastFlakeTs) lastFlakeTs = ts;
+      }
+    }
+    if (flakeCount === 0) continue;
+
+    const attempts = runsForTest.get(latestRunId)!.slice().sort((a, b) => a.retry - b.retry);
+    const first = attempts[0]!;
+    const final = attempts[attempts.length - 1]!;
+    out.push({
+      testId: first.testId,
+      title: first.title,
+      titlePath: first.titlePath,
+      file: first.file,
+      status: 'flaky',
+      durationMs: final.durationMs,
+      retries: final.retry,
+      line: final.line,
+      lastRunAt: new Date(latestTs).toISOString(),
+      flakeCount,
+      lastFlakeAt: new Date(lastFlakeTs).toISOString(),
+    });
+  }
+
+  out.sort(
+    (a, b) =>
+      b.lastFlakeAt.localeCompare(a.lastFlakeAt) ||
+      b.flakeCount - a.flakeCount ||
+      a.title.localeCompare(b.title),
+  );
+  return out;
+}
+
 // ---- Test detail (Phase 9b) ----
 
 export interface RunGitRow {

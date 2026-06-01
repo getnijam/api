@@ -188,6 +188,21 @@ export const TestExplorerResponse = z
   })
   .openapi('TestExplorerResponse');
 
+// ---- Flaky tests (Phase 10) ----
+
+export const FlakyTestSummary = TestCaseSummary.extend({
+  /** How many of the windowed runs this test was flaky in. */
+  flakeCount: z.number().int(),
+}).openapi('FlakyTestSummary');
+
+export const FlakyTestsResponse = z
+  .object({
+    tests: z.array(FlakyTestSummary),
+    /** Number of recent finalized runs scanned (≤ 10). */
+    runWindow: z.number().int(),
+  })
+  .openapi('FlakyTestsResponse');
+
 // ---- Test detail (Phase 9b) ----
 
 /** One run in a test's history strip/list. */
