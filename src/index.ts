@@ -4,6 +4,7 @@ import { serve } from '@hono/node-server';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { apiReference } from '@scalar/hono-api-reference';
+import * as Sentry from '@sentry/node';
 import { apiError, HttpError } from './lib/errors.js';
 import type { AppEnv } from './lib/types.js';
 import {
@@ -71,11 +72,20 @@ app.get('/docs', apiReference({ pageTitle: 'Nijam API', spec: { url: '/openapi.j
 app.notFound((c) => c.json(apiError('NOT_FOUND'), 404));
 
 app.onError((err, c) => {
-  if (err instanceof HttpError) {
-    return c.json(err.toEnvelope(), err.status);
+  // Report only *unhandled* exceptions here. Expected `HttpError`s are by-design
+  // (4xx) or wrap an underlying failure that's already captured at its source with
+  // the real cause (e.g. the 5xx `ASSET_DELETE_FAILED`), so they aren't re-sent.
+  if (!(err instanceof HttpError)) {
+    Sentry.captureException(err, (scope) => {
+      scope.setTransactionName(`${c.req.method} ${c.req.path}`);
+      const user = c.get('user');
+      if (user) scope.setUser({ id: user.id, email: user.email });
+      return scope;
+    });
+    console.error('[nijam] unhandled error:', err);
+    return c.json(apiError('INTERNAL_ERROR'), 500);
   }
-  console.error('[nijam] unhandled error:', err);
-  return c.json(apiError('INTERNAL_ERROR'), 500);
+  return c.json(err.toEnvelope(), err.status);
 });
 
 const port = Number(process.env.PORT ?? 8787);

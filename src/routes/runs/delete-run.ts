@@ -1,4 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import * as Sentry from '@sentry/node';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
@@ -51,6 +52,7 @@ export function registerDeleteRun(app: OpenAPIHono<AppEnv>): void {
       await deleteObjects(assets.map((a) => a.objectKey));
     } catch (err) {
       console.error('[nijam] run R2 cleanup failed:', err);
+      Sentry.captureException(err);
       throw new HttpError(502, 'ASSET_DELETE_FAILED');
     }
 

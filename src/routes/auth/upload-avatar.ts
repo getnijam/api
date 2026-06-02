@@ -1,4 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import * as Sentry from '@sentry/node';
 import { eq } from 'drizzle-orm';
 import { Readable } from 'node:stream';
 import type { OpenAPIHono } from '@hono/zod-openapi';
@@ -58,6 +59,7 @@ export function registerUploadMyAvatar(app: OpenAPIHono<AppEnv>): void {
       await putObject({ key, body: Readable.from(buf), contentType: file.type });
     } catch (err) {
       console.error('[nijam] user avatar upload failed:', err);
+      Sentry.captureException(err);
       return c.json(apiError('AVATAR_UPLOAD_FAILED'), 502);
     }
 

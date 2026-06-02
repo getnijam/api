@@ -1,4 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import * as Sentry from '@sentry/node';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { Readable } from 'node:stream';
@@ -99,6 +100,7 @@ export function registerUploadArtifact(app: OpenAPIHono<AppEnv>): void {
     } catch (err) {
       if (tooLarge) return c.json(apiError('ARTIFACT_TOO_LARGE'), 413);
       console.error('[nijam] artifact upload failed:', err);
+      Sentry.captureException(err);
       return c.json(apiError('ARTIFACT_UPLOAD_FAILED'), 502);
     }
 
