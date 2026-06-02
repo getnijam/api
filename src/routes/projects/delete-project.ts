@@ -2,10 +2,11 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
-import { projects } from '../../db/schema/index.js';
-import { apiError, ApiErrorSchema } from '../../lib/errors.js';
+import { projects, runs, testExecutions, testAttachments } from '../../db/schema/index.js';
+import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { findProjectForMember } from '../../services/org.js';
+import { deleteObjects } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 
 const OkResponse = z.object({ ok: z.literal(true) }).openapi('ProjectDeletedResponse');
@@ -22,6 +23,7 @@ const deleteProjectRoute = createRoute({
     200: { content: { 'application/json': { schema: OkResponse } }, description: 'Deleted' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
     404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Project not found' },
+    502: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Stored files could not be removed' },
   },
 });
 
@@ -31,7 +33,25 @@ export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
     const existing = await findProjectForMember(id, c.get('user').id);
     if (!existing) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
-    // Runs → executions → attachments cascade via their FKs.
+    // Every R2 artifact (trace/screenshot/video) for the project — joined
+    // attachment → execution → run. Spec sources live inline in the DB.
+    const assets = await db
+      .select({ objectKey: testAttachments.objectKey })
+      .from(testAttachments)
+      .innerJoin(testExecutions, eq(testExecutions.id, testAttachments.executionId))
+      .innerJoin(runs, eq(runs.id, testExecutions.runId))
+      .where(eq(runs.projectId, id));
+
+    // Purge R2 first and abort if it fails — so we never delete the DB rows while
+    // their objects linger orphaned in storage. May take a while for big projects.
+    try {
+      await deleteObjects(assets.map((a) => a.objectKey));
+    } catch (err) {
+      console.error('[nijam] project R2 cleanup failed:', err);
+      throw new HttpError(502, 'ASSET_DELETE_FAILED');
+    }
+
+    // Runs → executions → attachments → spec_sources cascade via their FKs.
     await db.delete(projects).where(eq(projects.id, id));
     return c.json({ ok: true as const }, 200);
   });

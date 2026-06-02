@@ -4,6 +4,7 @@ import { registerListOrgs } from './list-orgs.js';
 import { registerCreateOrg } from './create-org.js';
 import { registerGetOrg } from './get-org.js';
 import { registerUpdateOrg } from './update-org.js';
+import { registerDeleteOrg } from './delete-org.js';
 import { registerUploadOrgLogo } from './upload-logo.js';
 import { registerDeleteOrgLogo } from './delete-logo.js';
 import { registerGetOrgLogo } from './get-logo.js';
@@ -24,6 +25,7 @@ export function registerOrgRoutes(app: OpenAPIHono<AppEnv>): void {
   registerCreateOrg(app);
   registerGetOrg(app);
   registerUpdateOrg(app);
+  registerDeleteOrg(app);
   registerUploadOrgLogo(app);
   registerDeleteOrgLogo(app);
   registerGetOrgLogo(app);

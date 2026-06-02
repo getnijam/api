@@ -1,0 +1,61 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import { eq } from 'drizzle-orm';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { db } from '../../db/client.js';
+import { runs, testExecutions, testAttachments } from '../../db/schema/index.js';
+import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
+import { requireAuth } from '../../middleware/require-auth.js';
+import { getMembership } from '../../services/org.js';
+import { deleteObjects } from '../../services/storage.js';
+import type { AppEnv } from '../../lib/types.js';
+
+const OkResponse = z.object({ ok: z.literal(true) }).openapi('RunDeletedResponse');
+
+const deleteRunRoute = createRoute({
+  method: 'delete',
+  path: '/v1/runs/{id}',
+  operationId: 'deleteRun',
+  tags: ['runs'],
+  summary: 'Delete a run and all its executions and artifacts (admin only)',
+  middleware: [requireAuth] as const,
+  request: { params: z.object({ id: z.string().uuid() }) },
+  responses: {
+    200: { content: { 'application/json': { schema: OkResponse } }, description: 'Deleted' },
+    401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not an admin' },
+    404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Run not found' },
+    502: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Stored files could not be removed' },
+  },
+});
+
+export function registerDeleteRun(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(deleteRunRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const run = await db.query.runs.findFirst({ where: eq(runs.id, id), with: { project: true } });
+    // Missing OR not-a-member of the project's org → 404 (anti-enumeration).
+    if (!run) return c.json(apiError('RUN_NOT_FOUND'), 404);
+    const member = await getMembership(c.get('user').id, run.project.orgId);
+    if (!member) return c.json(apiError('RUN_NOT_FOUND'), 404);
+    // Only admins can delete a run.
+    if (member.role !== 'admin') return c.json(apiError('FORBIDDEN'), 403);
+
+    // Every R2 artifact (trace/screenshot/video) belonging to this run's executions.
+    const assets = await db
+      .select({ objectKey: testAttachments.objectKey })
+      .from(testAttachments)
+      .innerJoin(testExecutions, eq(testExecutions.id, testAttachments.executionId))
+      .where(eq(testExecutions.runId, id));
+
+    // Purge R2 first; abort if it fails so we never orphan stored objects.
+    try {
+      await deleteObjects(assets.map((a) => a.objectKey));
+    } catch (err) {
+      console.error('[nijam] run R2 cleanup failed:', err);
+      throw new HttpError(502, 'ASSET_DELETE_FAILED');
+    }
+
+    // executions → attachments, plus spec_sources, cascade via their FKs.
+    await db.delete(runs).where(eq(runs.id, id));
+    return c.json({ ok: true as const }, 200);
+  });
+}

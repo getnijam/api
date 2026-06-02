@@ -30,6 +30,8 @@ export const ErrorCodes = {
 
   // Orgs
   ORG_NOT_FOUND: 'ORG_NOT_FOUND',
+  ORG_HAS_PROJECTS: 'ORG_HAS_PROJECTS',
+  ASSET_DELETE_FAILED: 'ASSET_DELETE_FAILED',
   LOGO_INVALID_TYPE: 'LOGO_INVALID_TYPE',
   LOGO_TOO_LARGE: 'LOGO_TOO_LARGE',
   LOGO_UPLOAD_FAILED: 'LOGO_UPLOAD_FAILED',
@@ -101,6 +103,9 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   SESSION_EXPIRED: 'Your session has expired. Please sign in again.',
   FORBIDDEN: "You don't have permission to do this. Ask an organization admin.",
   ORG_NOT_FOUND: 'We could not find that organization.',
+  ORG_HAS_PROJECTS:
+    'Delete all projects in this organization before deleting the organization itself.',
+  ASSET_DELETE_FAILED: "We couldn't remove all stored files. Nothing was deleted — please try again.",
   LOGO_INVALID_TYPE: 'The logo must be a PNG, JPEG, or WebP image.',
   LOGO_TOO_LARGE: 'The logo image is too large (max 2 MB).',
   LOGO_UPLOAD_FAILED: 'We could not store the logo. Please try again.',

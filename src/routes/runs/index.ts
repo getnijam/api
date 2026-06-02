@@ -7,6 +7,7 @@ import { registerUploadArtifact } from './upload-artifact.js';
 import { registerListRuns } from './list-runs.js';
 import { registerListRunFilters } from './list-run-filters.js';
 import { registerGetRun } from './get-run.js';
+import { registerDeleteRun } from './delete-run.js';
 import { registerGetRunFileTests } from './get-run-file-tests.js';
 import { registerGetArtifactUrl } from './get-artifact-url.js';
 import { registerUploadRunSource } from './upload-source.js';
@@ -24,6 +25,7 @@ export function registerRunRoutes(app: OpenAPIHono<AppEnv>): void {
   registerListRunFilters(app);
   registerListRuns(app);
   registerGetRun(app);
+  registerDeleteRun(app);
   registerGetRunFileTests(app);
   registerGetArtifactUrl(app);
   registerGetRunSource(app);

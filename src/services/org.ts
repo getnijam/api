@@ -59,6 +59,12 @@ export async function listUserOrgs(userId: string): Promise<Array<{ org: Org; ro
   return rows.map((r) => ({ org: r.org, role: r.role }));
 }
 
+/** Number of projects in an org — gates org deletion (must be empty first). */
+export async function countOrgProjects(orgId: string): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(projects).where(eq(projects.orgId, orgId));
+  return Number(row?.n ?? 0);
+}
+
 /** Number of orgs this user has created — the per-user creation cap counts these. */
 export async function countOrgsCreatedBy(userId: string): Promise<number> {
   const [row] = await db

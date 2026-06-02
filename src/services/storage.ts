@@ -1,4 +1,9 @@
-import { S3Client, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import {
+  S3Client,
+  GetObjectCommand,
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+} from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Readable } from 'node:stream';
@@ -108,4 +113,30 @@ export async function getObject(
 export async function deleteObject(key: string): Promise<void> {
   const { s3, bucket } = getR2();
   await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+}
+
+/**
+ * Delete many objects from R2 in batches of 1000 (the S3 DeleteObjects cap).
+ * **Throws** if any object fails to delete — callers treat R2 cleanup as
+ * blocking, so a failure aborts the surrounding DB deletion (no orphaned
+ * objects once the rows are gone). Deleting a missing key is a no-op (idempotent).
+ */
+export async function deleteObjects(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+  const { s3, bucket } = getR2();
+  for (let i = 0; i < keys.length; i += 1000) {
+    const chunk = keys.slice(i, i + 1000);
+    const res = await s3.send(
+      new DeleteObjectsCommand({
+        Bucket: bucket,
+        Delete: { Objects: chunk.map((Key) => ({ Key })), Quiet: true },
+      }),
+    );
+    if (res.Errors && res.Errors.length > 0) {
+      const first = res.Errors[0];
+      throw new Error(
+        `R2 deleteObjects failed for ${res.Errors.length} object(s): ${first?.Key ?? '?'} — ${first?.Message ?? 'unknown'}`,
+      );
+    }
+  }
 }
