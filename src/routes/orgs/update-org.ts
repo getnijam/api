@@ -5,7 +5,7 @@ import { db } from '../../db/client.js';
 import { orgs } from '../../db/schema/index.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
-import { assertOrgMember } from '../../services/org.js';
+import { assertOrgAdmin } from '../../services/org.js';
 import type { AppEnv } from '../../lib/types.js';
 import { UpdateOrgBody, OrgResponse, serializeOrg, blankToNull } from './schemas.js';
 
@@ -23,6 +23,7 @@ const updateOrgRoute = createRoute({
   responses: {
     200: { content: { 'application/json': { schema: OrgResponse } }, description: 'OK' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not an admin' },
     404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
   },
 });
@@ -31,7 +32,7 @@ export function registerUpdateOrg(app: OpenAPIHono<AppEnv>): void {
   app.openapi(updateOrgRoute, async (c) => {
     const { orgId } = c.req.valid('param');
     const body = c.req.valid('json');
-    await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
+    await assertOrgAdmin(c.get('user').id, orgId); // 404 if not a member, 403 if not admin
 
     const [org] = await db
       .update(orgs)
@@ -45,6 +46,6 @@ export function registerUpdateOrg(app: OpenAPIHono<AppEnv>): void {
       .where(eq(orgs.id, orgId))
       .returning();
 
-    return c.json(serializeOrg(org!), 200);
+    return c.json(serializeOrg(org!, 'admin'), 200);
   });
 }

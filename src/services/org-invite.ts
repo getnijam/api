@@ -6,6 +6,7 @@ import { generateToken, hashToken } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
 import { sendOrgInviteEmail } from './email.js';
 import { seatUsage, billingEnforced } from './billing.js';
+import { getMembership, countAdmins, type OrgRole } from './org.js';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -13,6 +14,7 @@ export interface MemberRow {
   userId: string;
   email: string;
   name: string | null;
+  role: OrgRole;
   avatarObjectKey: string | null;
   avatarUpdatedAt: Date | null;
   joinedAt: Date;
@@ -25,6 +27,7 @@ export async function listMembers(orgId: string): Promise<MemberRow[]> {
       userId: orgMembers.userId,
       email: users.email,
       name: users.name,
+      role: orgMembers.role,
       avatarObjectKey: users.avatarObjectKey,
       avatarUpdatedAt: users.avatarUpdatedAt,
       joinedAt: orgMembers.createdAt,
@@ -45,11 +48,36 @@ export async function removeMember(
   requesterId: string,
 ): Promise<void> {
   if (userId === requesterId) throw new HttpError(400, 'CANNOT_REMOVE_SELF');
-  const deleted = await db
+  const target = await getMembership(userId, orgId);
+  if (!target) throw new HttpError(404, 'MEMBER_NOT_FOUND');
+  // Never strip an org of its last admin.
+  if (target.role === 'admin' && (await countAdmins(orgId)) <= 1) {
+    throw new HttpError(400, 'LAST_ADMIN');
+  }
+  await db
     .delete(orgMembers)
-    .where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId)))
-    .returning({ id: orgMembers.id });
-  if (deleted.length === 0) throw new HttpError(404, 'MEMBER_NOT_FOUND');
+    .where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId)));
+}
+
+/**
+ * Change a member's role. Blocks demoting the last admin so every org keeps one.
+ * No-op if the role is unchanged.
+ */
+export async function changeMemberRole(
+  orgId: string,
+  targetUserId: string,
+  role: OrgRole,
+): Promise<void> {
+  const target = await getMembership(targetUserId, orgId);
+  if (!target) throw new HttpError(404, 'MEMBER_NOT_FOUND');
+  if (target.role === role) return;
+  if (target.role === 'admin' && role === 'member' && (await countAdmins(orgId)) <= 1) {
+    throw new HttpError(400, 'LAST_ADMIN');
+  }
+  await db
+    .update(orgMembers)
+    .set({ role })
+    .where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, targetUserId)));
 }
 
 /** Pending (not-yet-accepted) invitations for an org, newest first. */
@@ -69,6 +97,7 @@ export async function inviteToOrg(
   orgId: string,
   rawEmail: string,
   invitedByUserId: string,
+  role: OrgRole = 'member',
 ): Promise<OrgInvitation> {
   const email = rawEmail.trim().toLowerCase();
 
@@ -101,7 +130,7 @@ export async function inviteToOrg(
   if (pending[0]) {
     const [updated] = await db
       .update(orgInvitations)
-      .set({ tokenHash, expiresAt, invitedByUserId, createdAt: new Date() })
+      .set({ tokenHash, expiresAt, invitedByUserId, role, createdAt: new Date() })
       .where(eq(orgInvitations.id, pending[0].id))
       .returning();
     invite = updated!;
@@ -116,7 +145,7 @@ export async function inviteToOrg(
     }
     const [inserted] = await db
       .insert(orgInvitations)
-      .values({ orgId, email, tokenHash, invitedByUserId, expiresAt })
+      .values({ orgId, email, tokenHash, invitedByUserId, role, expiresAt })
       .returning();
     invite = inserted!;
   }
@@ -195,8 +224,12 @@ export async function acceptInvite(
   }
 
   await db.transaction(async (tx) => {
-    // Idempotent: re-accepting (already a member) is a no-op via the unique(orgId,userId) constraint.
-    await tx.insert(orgMembers).values({ orgId: inv.orgId, userId: user.id }).onConflictDoNothing();
+    // Idempotent: re-accepting (already a member) is a no-op via the unique(orgId,userId)
+    // constraint — an existing member keeps their current role.
+    await tx
+      .insert(orgMembers)
+      .values({ orgId: inv.orgId, userId: user.id, role: inv.role })
+      .onConflictDoNothing();
     if (!inv.acceptedAt) {
       await tx
         .update(orgInvitations)

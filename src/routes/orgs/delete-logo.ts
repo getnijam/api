@@ -5,7 +5,7 @@ import { db } from '../../db/client.js';
 import { orgs } from '../../db/schema/index.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
-import { assertOrgMember } from '../../services/org.js';
+import { assertOrgAdmin } from '../../services/org.js';
 import { deleteObject } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 import { OrgResponse, serializeOrg } from './schemas.js';
@@ -21,6 +21,7 @@ const deleteLogoRoute = createRoute({
   responses: {
     200: { content: { 'application/json': { schema: OrgResponse } }, description: 'Removed' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not an admin' },
     404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
   },
 });
@@ -28,7 +29,7 @@ const deleteLogoRoute = createRoute({
 export function registerDeleteOrgLogo(app: OpenAPIHono<AppEnv>): void {
   app.openapi(deleteLogoRoute, async (c) => {
     const { orgId } = c.req.valid('param');
-    await assertOrgMember(c.get('user').id, orgId);
+    await assertOrgAdmin(c.get('user').id, orgId); // 404 if not a member, 403 if not admin
 
     const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
     if (org?.logoObjectKey) {
@@ -46,6 +47,6 @@ export function registerDeleteOrgLogo(app: OpenAPIHono<AppEnv>): void {
       .where(eq(orgs.id, orgId))
       .returning();
 
-    return c.json(serializeOrg(updated!), 200);
+    return c.json(serializeOrg(updated!, 'admin'), 200);
   });
 }

@@ -5,6 +5,8 @@ export const OrgSummary = z
   .object({
     id: z.string().uuid(),
     name: z.string(),
+    /** The caller's role in this org. */
+    role: z.enum(['admin', 'member']),
     hasLogo: z.boolean(),
     logoUpdatedAt: z.string().datetime().nullable(),
   })
@@ -19,6 +21,8 @@ export const OrgResponse = z
     description: z.string().nullable(),
     website: z.string().nullable(),
     contactEmail: z.string().nullable(),
+    /** The caller's role in this org — drives admin-only UI. */
+    role: z.enum(['admin', 'member']),
     hasLogo: z.boolean(),
     logoUpdatedAt: z.string().datetime().nullable(),
   })
@@ -42,22 +46,27 @@ export const UpdateOrgBody = z
   })
   .openapi('UpdateOrgBody');
 
-export function serializeOrg(org: Org): z.infer<typeof OrgResponse> {
+export function serializeOrg(org: Org, role: 'admin' | 'member'): z.infer<typeof OrgResponse> {
   return {
     id: org.id,
     name: org.name,
     description: org.description,
     website: org.website,
     contactEmail: org.contactEmail,
+    role,
     hasLogo: org.logoObjectKey !== null,
     logoUpdatedAt: org.logoUpdatedAt ? org.logoUpdatedAt.toISOString() : null,
   };
 }
 
-export function serializeOrgSummary(org: Org): z.infer<typeof OrgSummary> {
+export function serializeOrgSummary(
+  org: Org,
+  role: 'admin' | 'member',
+): z.infer<typeof OrgSummary> {
   return {
     id: org.id,
     name: org.name,
+    role,
     hasLogo: org.logoObjectKey !== null,
     logoUpdatedAt: org.logoUpdatedAt ? org.logoUpdatedAt.toISOString() : null,
   };
@@ -78,8 +87,8 @@ export const BillingResponse = z
     usage: z.object({ tests: z.number().int(), seats: z.number().int() }),
     /** `seats: null` means unlimited (Pro). */
     limits: z.object({ tests: z.number().int(), seats: z.number().int().nullable() }),
-    /** Estimated charge for the current period, in cents (0 on Free). */
-    estimateCents: z.number().int(),
+    /** Estimated charge for the current period, in cents (0 on Free). Null for non-admins. */
+    estimateCents: z.number().int().nullable(),
     /** When the current usage window rolls over (next anniversary of the org's creation day). */
     resetsAt: z.string().datetime(),
     /** A Free org at/over its monthly test limit (drives the usage banner). */

@@ -22,6 +22,6 @@ const listOrgsRoute = createRoute({
 export function registerListOrgs(app: OpenAPIHono<AppEnv>): void {
   app.openapi(listOrgsRoute, async (c) => {
     const rows = await listUserOrgs(c.get('user').id);
-    return c.json({ orgs: rows.map((o) => serializeOrgSummary(o)) }, 200);
+    return c.json({ orgs: rows.map((r) => serializeOrgSummary(r.org, r.role)) }, 200);
   });
 }

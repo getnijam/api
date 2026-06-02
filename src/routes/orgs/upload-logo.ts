@@ -6,7 +6,7 @@ import { db } from '../../db/client.js';
 import { orgs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
-import { assertOrgMember } from '../../services/org.js';
+import { assertOrgAdmin } from '../../services/org.js';
 import { putObject, orgLogoKey } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 import { OrgResponse, serializeOrg } from './schemas.js';
@@ -37,6 +37,7 @@ const uploadLogoRoute = createRoute({
     200: { content: { 'application/json': { schema: OrgResponse } }, description: 'Stored' },
     400: { ...errResponse, description: 'No file' },
     401: { ...errResponse, description: 'Not authenticated' },
+    403: { ...errResponse, description: 'Not an admin' },
     404: { ...errResponse, description: 'Not found' },
     413: { ...errResponse, description: 'Logo too large' },
     415: { ...errResponse, description: 'Unsupported image type' },
@@ -47,7 +48,7 @@ const uploadLogoRoute = createRoute({
 export function registerUploadOrgLogo(app: OpenAPIHono<AppEnv>): void {
   app.openapi(uploadLogoRoute, async (c) => {
     const { orgId } = c.req.valid('param');
-    await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
+    await assertOrgAdmin(c.get('user').id, orgId); // 404 if not a member, 403 if not admin
 
     const { file } = c.req.valid('form');
     if (!(file instanceof File)) {
@@ -76,6 +77,6 @@ export function registerUploadOrgLogo(app: OpenAPIHono<AppEnv>): void {
       .where(eq(orgs.id, orgId))
       .returning();
 
-    return c.json(serializeOrg(org!), 200);
+    return c.json(serializeOrg(org!, 'admin'), 200);
   });
 }

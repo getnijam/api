@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
-import { getOrgForMember } from '../../services/org.js';
+import { getOrgForMemberWithRole } from '../../services/org.js';
 import { checkTestCap, seatUsage, billingEnforced } from '../../services/billing.js';
 import { planLimits, proChargeCents } from '../../lib/plans.js';
 import type { AppEnv } from '../../lib/types.js';
@@ -26,7 +26,7 @@ const getBillingRoute = createRoute({
 export function registerGetOrgBilling(app: OpenAPIHono<AppEnv>): void {
   app.openapi(getBillingRoute, async (c) => {
     const { orgId } = c.req.valid('param');
-    const org = await getOrgForMember(orgId, c.get('user').id); // 404 if not a member
+    const { org, role } = await getOrgForMemberWithRole(orgId, c.get('user').id); // 404 if not a member
     const limits = planLimits(org.plan);
     const cap = await checkTestCap(orgId);
     const seats = await seatUsage(orgId);
@@ -41,7 +41,8 @@ export function registerGetOrgBilling(app: OpenAPIHono<AppEnv>): void {
           tests: limits.testsIncluded,
           seats: Number.isFinite(limits.seats) ? limits.seats : null,
         },
-        estimateCents: org.plan === 'pro' ? proChargeCents(cap.used) : 0,
+        // Amounts are admin-only — members see usage but never the charge.
+        estimateCents: role === 'admin' ? (org.plan === 'pro' ? proChargeCents(cap.used) : 0) : null,
         resetsAt: cap.resetsAt.toISOString(),
         over: cap.over,
         enforced: billingEnforced(),

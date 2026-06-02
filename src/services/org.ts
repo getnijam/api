@@ -12,6 +12,8 @@ export interface CreateOrgInput {
   contactEmail?: string | null;
 }
 
+export type OrgRole = 'admin' | 'member';
+
 /** Membership row for (userId, orgId), or null. */
 export async function getMembership(userId: string, orgId: string): Promise<OrgMember | null> {
   const m = await db.query.orgMembers.findFirst({
@@ -27,15 +29,34 @@ export async function assertOrgMember(userId: string, orgId: string): Promise<Or
   return m;
 }
 
-/** Orgs the user belongs to, newest first. */
-export async function listUserOrgs(userId: string): Promise<Org[]> {
+/**
+ * Membership row for an **admin** of the org, else throw. Non-members get 404
+ * (anti-enumeration, same as `assertOrgMember`); members who aren't admins get 403.
+ */
+export async function assertOrgAdmin(userId: string, orgId: string): Promise<OrgMember> {
+  const m = await assertOrgMember(userId, orgId); // 404 if not a member
+  if (m.role !== 'admin') throw new HttpError(403, 'FORBIDDEN');
+  return m;
+}
+
+/** How many admins an org has — used to protect against removing/demoting the last one. */
+export async function countAdmins(orgId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(orgMembers)
+    .where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.role, 'admin')));
+  return Number(row?.n ?? 0);
+}
+
+/** Orgs the user belongs to with the user's role in each, newest first. */
+export async function listUserOrgs(userId: string): Promise<Array<{ org: Org; role: OrgRole }>> {
   const rows = await db
-    .select({ org: orgs })
+    .select({ org: orgs, role: orgMembers.role })
     .from(orgMembers)
     .innerJoin(orgs, eq(orgs.id, orgMembers.orgId))
     .where(eq(orgMembers.userId, userId))
     .orderBy(desc(orgs.createdAt));
-  return rows.map((r) => r.org);
+  return rows.map((r) => ({ org: r.org, role: r.role }));
 }
 
 /** Number of orgs this user has created — the per-user creation cap counts these. */
@@ -67,7 +88,7 @@ export async function createOrg(userId: string, input: CreateOrgInput): Promise<
         createdByUserId: userId,
       })
       .returning();
-    await tx.insert(orgMembers).values({ orgId: org!.id, userId });
+    await tx.insert(orgMembers).values({ orgId: org!.id, userId, role: 'admin' });
     return org!;
   });
 }
@@ -78,6 +99,17 @@ export async function getOrgForMember(orgId: string, userId: string): Promise<Or
   const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
   if (!org) throw new HttpError(404, 'ORG_NOT_FOUND');
   return org;
+}
+
+/** The org plus the caller's role, if a member; else 404. */
+export async function getOrgForMemberWithRole(
+  orgId: string,
+  userId: string,
+): Promise<{ org: Org; role: OrgRole }> {
+  const m = await assertOrgMember(userId, orgId);
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  if (!org) throw new HttpError(404, 'ORG_NOT_FOUND');
+  return { org, role: m.role };
 }
 
 /** A project the user can access (member of its org), or null → 404 at the route. */

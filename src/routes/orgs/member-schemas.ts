@@ -7,6 +7,7 @@ export const MemberSummary = z
     userId: z.string().uuid(),
     email: z.string(),
     name: z.string().nullable(),
+    role: z.enum(['admin', 'member']),
     hasAvatar: z.boolean(),
     avatarUpdatedAt: z.string().datetime().nullable(),
     joinedAt: z.string().datetime(),
@@ -32,7 +33,10 @@ export const InvitationListResponse = z
   .openapi('InvitationListResponse');
 
 export const CreateInviteBody = z
-  .object({ email: z.string().email().max(320) })
+  .object({
+    email: z.string().email().max(320),
+    role: z.enum(['admin', 'member']).optional().default('member'),
+  })
   .openapi('CreateInviteBody');
 
 export const InvitePreviewResponse = z
@@ -48,6 +52,10 @@ export const AcceptInviteResponse = z
   .object({ orgId: z.string().uuid(), orgName: z.string() })
   .openapi('AcceptInviteResponse');
 
+export const UpdateMemberRoleBody = z
+  .object({ role: z.enum(['admin', 'member']) })
+  .openapi('UpdateMemberRoleBody');
+
 export const OkResponse = z.object({ ok: z.boolean() }).openapi('OkResponse');
 
 export function serializeMember(m: MemberRow): z.infer<typeof MemberSummary> {
@@ -55,6 +63,7 @@ export function serializeMember(m: MemberRow): z.infer<typeof MemberSummary> {
     userId: m.userId,
     email: m.email,
     name: m.name,
+    role: m.role,
     hasAvatar: m.avatarObjectKey !== null,
     avatarUpdatedAt: m.avatarUpdatedAt ? m.avatarUpdatedAt.toISOString() : null,
     joinedAt: m.joinedAt.toISOString(),

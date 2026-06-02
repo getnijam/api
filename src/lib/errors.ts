@@ -26,6 +26,7 @@ export const ErrorCodes = {
   // Session
   UNAUTHORIZED: 'UNAUTHORIZED',
   SESSION_EXPIRED: 'SESSION_EXPIRED',
+  FORBIDDEN: 'FORBIDDEN',
 
   // Orgs
   ORG_NOT_FOUND: 'ORG_NOT_FOUND',
@@ -43,6 +44,7 @@ export const ErrorCodes = {
   // Org members / invitations
   MEMBER_NOT_FOUND: 'MEMBER_NOT_FOUND',
   CANNOT_REMOVE_SELF: 'CANNOT_REMOVE_SELF',
+  LAST_ADMIN: 'LAST_ADMIN',
   ALREADY_MEMBER: 'ALREADY_MEMBER',
   INVITE_NOT_FOUND: 'INVITE_NOT_FOUND',
   INVITE_EXPIRED: 'INVITE_EXPIRED',
@@ -97,6 +99,7 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   RESET_TOKEN_USED: 'This password reset link has already been used. Please request a new one.',
   UNAUTHORIZED: 'Please sign in to continue.',
   SESSION_EXPIRED: 'Your session has expired. Please sign in again.',
+  FORBIDDEN: "You don't have permission to do this. Ask an organization admin.",
   ORG_NOT_FOUND: 'We could not find that organization.',
   LOGO_INVALID_TYPE: 'The logo must be a PNG, JPEG, or WebP image.',
   LOGO_TOO_LARGE: 'The logo image is too large (max 2 MB).',
@@ -108,6 +111,7 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   AVATAR_NOT_FOUND: 'This user has no picture.',
   MEMBER_NOT_FOUND: 'We could not find that member.',
   CANNOT_REMOVE_SELF: "You can't remove yourself from the organization.",
+  LAST_ADMIN: 'An organization must always have at least one admin.',
   ALREADY_MEMBER: 'That person is already a member of this organization.',
   INVITE_NOT_FOUND: 'This invitation link is invalid. Please ask for a new one.',
   INVITE_EXPIRED: 'This invitation has expired. Please ask for a new one.',

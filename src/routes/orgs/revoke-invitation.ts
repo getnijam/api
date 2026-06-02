@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
-import { assertOrgMember } from '../../services/org.js';
+import { assertOrgAdmin } from '../../services/org.js';
 import { revokeInvite } from '../../services/org-invite.js';
 import type { AppEnv } from '../../lib/types.js';
 import { OkResponse } from './member-schemas.js';
@@ -18,6 +18,7 @@ const revokeInvitationRoute = createRoute({
   responses: {
     200: { content: { 'application/json': { schema: OkResponse } }, description: 'Revoked' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not an admin' },
     404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
   },
 });
@@ -25,7 +26,7 @@ const revokeInvitationRoute = createRoute({
 export function registerRevokeOrgInvitation(app: OpenAPIHono<AppEnv>): void {
   app.openapi(revokeInvitationRoute, async (c) => {
     const { orgId, invitationId } = c.req.valid('param');
-    await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
+    await assertOrgAdmin(c.get('user').id, orgId); // 404 if not a member, 403 if not admin
     await revokeInvite(orgId, invitationId);
     return c.json({ ok: true }, 200);
   });

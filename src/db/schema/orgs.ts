@@ -42,7 +42,9 @@ export const orgMembers = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    // No roles: every member of an org has every permission. (Phase 4)
+    // 'admin' | 'member'. Admins manage users, billing, and org settings; members
+    // are read-only for those. The org creator is seeded as admin (services/org.ts).
+    role: text('role').$type<'admin' | 'member'>().notNull().default('member'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => ({
@@ -63,6 +65,8 @@ export const orgInvitations = pgTable(
       .references(() => orgs.id, { onDelete: 'cascade' }),
     email: text('email').notNull(), // stored lowercased
     tokenHash: text('token_hash').notNull().unique(),
+    // The role the invitee will receive on acceptance ('admin' | 'member').
+    role: text('role').$type<'admin' | 'member'>().notNull().default('member'),
     invitedByUserId: uuid('invited_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),

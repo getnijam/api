@@ -30,6 +30,7 @@ export function registerCreateOrg(app: OpenAPIHono<AppEnv>): void {
       website: blankToNull(body.website),
       contactEmail: blankToNull(body.contactEmail),
     });
-    return c.json(serializeOrg(org), 201);
+    // The creator is seeded as admin (services/org.ts).
+    return c.json(serializeOrg(org, 'admin'), 201);
   });
 }
