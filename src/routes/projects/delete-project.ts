@@ -5,7 +5,7 @@ import { db } from '../../db/client.js';
 import { projects, runs, testExecutions, testAttachments } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
-import { findProjectForMember } from '../../services/org.js';
+import { getMembership } from '../../services/org.js';
 import { deleteObjects } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 
@@ -16,12 +16,13 @@ const deleteProjectRoute = createRoute({
   path: '/v1/projects/{id}',
   operationId: 'deleteProject',
   tags: ['projects'],
-  summary: 'Delete a project and all its runs (via org membership)',
+  summary: 'Delete a project and all its runs (admin only)',
   middleware: [requireAuth] as const,
   request: { params: z.object({ id: z.string().uuid() }) },
   responses: {
     200: { content: { 'application/json': { schema: OkResponse } }, description: 'Deleted' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not an admin' },
     404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Project not found' },
     502: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Stored files could not be removed' },
   },
@@ -30,8 +31,13 @@ const deleteProjectRoute = createRoute({
 export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
   app.openapi(deleteProjectRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const existing = await findProjectForMember(id, c.get('user').id);
-    if (!existing) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
+    const project = await db.query.projects.findFirst({ where: eq(projects.id, id) });
+    // Missing OR not-a-member of the project's org → 404 (anti-enumeration).
+    if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
+    const member = await getMembership(c.get('user').id, project.orgId);
+    if (!member) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
+    // Only admins can delete a project.
+    if (member.role !== 'admin') return c.json(apiError('FORBIDDEN'), 403);
 
     // Every R2 artifact (trace/screenshot/video) for the project — joined
     // attachment → execution → run. Spec sources live inline in the DB.
