@@ -1,5 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
@@ -63,7 +63,11 @@ export function registerFinalizeRun(app: OpenAPIHono<AppEnv>): void {
     const executions = await db.query.testExecutions.findMany({ where: eq(testExecutions.runId, id) });
     const { summary } = buildRunDetail(executions, run);
 
-    await db
+    // Atomically *claim* the finalization: only the request that flips the run
+    // from not-finished → finished updates a row (the `isNull(finishedAt)` guard).
+    // Concurrent or re-sent finalizes (e.g. racing shards, a network retry) match
+    // zero rows, so the run is finalized — and notified — exactly once.
+    const finalized = await db
       .update(runs)
       .set({
         status: summary.failed > 0 ? 'failed' : 'passed',
@@ -78,14 +82,13 @@ export function registerFinalizeRun(app: OpenAPIHono<AppEnv>): void {
         statFlaky: summary.flaky,
         updatedAt: new Date(),
       })
-      .where(eq(runs.id, id));
+      .where(and(eq(runs.id, id), isNull(runs.finishedAt)))
+      .returning({ id: runs.id });
 
-    // Fire a Slack notification (if the org has it connected + rules match), but
-    // only on the FIRST finalization: `run` was fetched pre-update, so a non-null
-    // finishedAt means this is a re-sent finalize and we must not post a duplicate.
+    // Fire a Slack notification only when THIS request actually finalized the run.
     // Not awaited, so it never adds latency to — or fails — the reporter's finalize
     // call; dispatchRunNotification is soft-fail by contract (never throws).
-    if (run.finishedAt == null) {
+    if (finalized.length > 0) {
       void dispatchRunNotification({
         run,
         executions,
