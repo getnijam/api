@@ -99,12 +99,17 @@ export async function dispatchRunNotification(input: DispatchInput): Promise<voi
   const orgId = run.project.orgId;
   try {
     const integration = await getOrgIntegration(orgId);
-    if (!integration || !integration.defaultChannelId) return; // not connected / no channel
+    if (!integration) return; // Slack not connected for this org
 
     const projectSetting = await getProjectSetting(run.projectId);
     if (projectSetting && !projectSetting.enabled) return; // project muted
 
+    // Project override wins, else the org default. If neither is set there's no
+    // channel to post to — e.g. connected but a default channel was never *saved*
+    // (the "Send test message" button can post to a not-yet-saved selection, which
+    // is why a test can succeed while run-completion posts silently do nothing).
     const channelId = projectSetting?.channelId ?? integration.defaultChannelId;
+    if (!channelId) return;
 
     if (!(await shouldPost(integration, run, summary))) return;
 
