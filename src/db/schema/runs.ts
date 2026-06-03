@@ -9,7 +9,9 @@ export const runs = pgTable(
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
-    status: text('status').notNull().default('running'), // running|passed|failed|timedout|interrupted
+    // running|passed|failed|timedout|interrupted|canceled. 'canceled' = abandoned
+    // run auto-swept by the stale-run reaper (idle >1h, never finalized).
+    status: text('status').notNull().default('running'),
     // Set true as soon as a failing execution arrives — lets the dashboard show a
     // running run as "Failing" (vs blue "Running") before it's finalized. Ignored
     // once the run reaches a terminal status.

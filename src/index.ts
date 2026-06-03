@@ -21,6 +21,7 @@ import { registerRunRoutes } from './routes/runs/index.js';
 import { registerSecretKeyRoutes } from './routes/secret-keys/index.js';
 import { registerBillingRoutes } from './routes/billing/index.js';
 import { registerIntegrationRoutes } from './routes/integrations/index.js';
+import { startStaleRunReaper } from './services/run-reaper.js';
 
 const app = new OpenAPIHono<AppEnv>({
   // Turn every zod validation failure into the standard error envelope.
@@ -96,6 +97,10 @@ const port = Number(process.env.PORT ?? 8787);
 const server = serve({ fetch: app.fetch, port }, (info) => {
   console.log(`[nijam] api listening on http://localhost:${info.port}`);
 });
+
+// Periodically mark abandoned runs (idle >1h) as 'canceled' so they don't sit on
+// "Running" forever — e.g. a sharded run whose post-matrix completion step never ran.
+startStaleRunReaper();
 
 // Close the listening socket on shutdown so the port is released immediately —
 // this lets `tsx watch` restart cleanly without EADDRINUSE, and lets Fly.io

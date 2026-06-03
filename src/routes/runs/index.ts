@@ -2,6 +2,7 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '../../lib/types.js';
 import { registerCreateRun } from './create-run.js';
 import { registerFinalizeRun } from './finalize-run.js';
+import { registerCompleteRun } from './complete-run.js';
 import { registerCreateExecutions } from './create-executions.js';
 import { registerUploadArtifact } from './upload-artifact.js';
 import { registerListRuns } from './list-runs.js';
@@ -18,6 +19,7 @@ export function registerRunRoutes(app: OpenAPIHono<AppEnv>): void {
   // Ingest (authenticated via Bearer secret key)
   registerCreateRun(app);
   registerFinalizeRun(app);
+  registerCompleteRun(app);
   registerCreateExecutions(app);
   registerUploadArtifact(app);
   registerUploadRunSource(app);

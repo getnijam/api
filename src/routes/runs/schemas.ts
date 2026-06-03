@@ -44,6 +44,22 @@ export const FinalizeRunBody = z
   })
   .openapi('FinalizeRunBody');
 
+// Body for the post-matrix completion step (POST /v1/runs/complete). Keyed by the
+// shared CI identity (not a run id), since the final step is its own process.
+export const CompleteRunBody = z
+  .object({
+    projectId: z.string().uuid(),
+    /** CI run id every shard shared (e.g. GITHUB_RUN_ID). */
+    ciRunId: z.string().min(1),
+    /** Re-run attempt (e.g. GITHUB_RUN_ATTEMPT); defaults to '1', matching createRun. */
+    ciRunAttempt: z.string().optional(),
+  })
+  .openapi('CompleteRunBody');
+
+export const CompleteRunResponse = z
+  .object({ ok: z.literal(true), completed: z.boolean() })
+  .openapi('CompleteRunResponse');
+
 const ExecutionInput = z.object({
   id: z.string().uuid(),
   testId: z.string(),
