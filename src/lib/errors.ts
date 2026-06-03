@@ -71,6 +71,13 @@ export const ErrorCodes = {
   ARTIFACT_UPLOAD_FAILED: 'ARTIFACT_UPLOAD_FAILED',
   ARTIFACT_NOT_FOUND: 'ARTIFACT_NOT_FOUND',
 
+  // Integrations — Slack
+  SLACK_NOT_CONFIGURED: 'SLACK_NOT_CONFIGURED',
+  SLACK_NOT_CONNECTED: 'SLACK_NOT_CONNECTED',
+  SLACK_STATE_INVALID: 'SLACK_STATE_INVALID',
+  SLACK_AUTH_FAILED: 'SLACK_AUTH_FAILED',
+  SLACK_API_ERROR: 'SLACK_API_ERROR',
+
   // Billing / plan limits
   USAGE_LIMIT_REACHED: 'USAGE_LIMIT_REACHED',
   SEAT_LIMIT_REACHED: 'SEAT_LIMIT_REACHED',
@@ -134,6 +141,11 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   ARTIFACT_TOO_LARGE: 'This artifact is too large to upload.',
   ARTIFACT_UPLOAD_FAILED: 'We could not store the artifact. Please try again.',
   ARTIFACT_NOT_FOUND: 'We could not find that artifact.',
+  SLACK_NOT_CONFIGURED: 'Slack is not available right now. Please try again later.',
+  SLACK_NOT_CONNECTED: 'Connect a Slack workspace first.',
+  SLACK_STATE_INVALID: 'This Slack connection link is invalid or has expired. Please try again.',
+  SLACK_AUTH_FAILED: "We couldn't connect to Slack. Please try again.",
+  SLACK_API_ERROR: "Slack returned an error. Please try again.",
   USAGE_LIMIT_REACHED:
     "You've reached the Free plan's monthly test limit. Upgrade to Pro to keep reporting.",
   SEAT_LIMIT_REACHED:

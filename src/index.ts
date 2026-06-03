@@ -12,6 +12,7 @@ import {
   loginLimit,
   resendLimit,
   forgotPasswordLimit,
+  slackTestLimit,
 } from './middleware/rate-limit.js';
 import { registerAuthRoutes } from './routes/auth/index.js';
 import { registerOrgRoutes } from './routes/orgs/index.js';
@@ -19,6 +20,7 @@ import { registerProjectRoutes } from './routes/projects/index.js';
 import { registerRunRoutes } from './routes/runs/index.js';
 import { registerSecretKeyRoutes } from './routes/secret-keys/index.js';
 import { registerBillingRoutes } from './routes/billing/index.js';
+import { registerIntegrationRoutes } from './routes/integrations/index.js';
 
 const app = new OpenAPIHono<AppEnv>({
   // Turn every zod validation failure into the standard error envelope.
@@ -50,6 +52,7 @@ app.use('/v1/auth/signup', signupLimit);
 app.use('/v1/auth/login', loginLimit);
 app.use('/v1/auth/resend-verification', resendLimit);
 app.use('/v1/auth/forgot-password', forgotPasswordLimit);
+app.use('/v1/orgs/:orgId/integrations/slack/test', slackTestLimit);
 
 app.get('/health', (c) => c.json({ status: 'ok' }));
 
@@ -59,6 +62,7 @@ registerProjectRoutes(app);
 registerRunRoutes(app);
 registerSecretKeyRoutes(app);
 registerBillingRoutes(app);
+registerIntegrationRoutes(app);
 
 // OpenAPI spec — drives the frontend Hey API codegen.
 app.doc('/openapi.json', {

@@ -35,3 +35,11 @@ export const forgotPasswordLimit = rateLimiter({
   keyGenerator: (c) => `forgot:${ipKey(c)}`,
   handler: limited(),
 });
+
+// Slack "send test message" — admin-only, but each call posts to Slack, so cap it.
+export const slackTestLimit = rateLimiter({
+  windowMs: 60 * 1000, // 1 minute
+  limit: 5,
+  keyGenerator: (c) => `slacktest:${ipKey(c)}`,
+  handler: limited('Please wait a minute before sending another test message.'),
+});

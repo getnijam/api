@@ -7,6 +7,7 @@ import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
 import { keyAllowsProject } from '../../services/secret-keys.js';
 import { buildRunDetail } from '../../services/run-detail.js';
+import { dispatchRunNotification } from '../../services/slack-dispatch.js';
 import type { AppEnv } from '../../lib/types.js';
 import { FinalizeRunBody, OkResponse } from './schemas.js';
 
@@ -78,6 +79,20 @@ export function registerFinalizeRun(app: OpenAPIHono<AppEnv>): void {
         updatedAt: new Date(),
       })
       .where(eq(runs.id, id));
+
+    // Fire a Slack notification (if the org has it connected + rules match), but
+    // only on the FIRST finalization: `run` was fetched pre-update, so a non-null
+    // finishedAt means this is a re-sent finalize and we must not post a duplicate.
+    // Not awaited, so it never adds latency to — or fails — the reporter's finalize
+    // call; dispatchRunNotification is soft-fail by contract (never throws).
+    if (run.finishedAt == null) {
+      void dispatchRunNotification({
+        run,
+        executions,
+        summary,
+        finishedAt: new Date(finishedAt),
+      });
+    }
 
     return c.json({ ok: true as const }, 200);
   });

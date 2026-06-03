@@ -134,6 +134,13 @@
       "when": 1780389973440,
       "tag": "0018_org_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1780410851874,
+      "tag": "0019_slack_integration",
+      "breakpoints": true
     }
   ]
 }
