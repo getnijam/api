@@ -61,6 +61,9 @@ export const projectSlackSettings = pgTable(
     enabled: boolean('enabled').notNull().default(true),
     channelId: text('channel_id'),
     channelName: text('channel_name'),
+    // Branch allow-list: post only when a run's branch is in this list (exact match
+    // against the run's stored branch name). Empty = every branch (no filtering).
+    branches: text('branches').array().notNull().default([]),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },

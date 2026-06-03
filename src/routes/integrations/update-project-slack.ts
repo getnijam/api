@@ -44,13 +44,15 @@ export function registerUpdateProjectSlack(app: OpenAPIHono<AppEnv>): void {
 
     const channelId = body.channelId ?? null;
     const channelName = channelId ? (body.channelName ?? channelId) : null;
+    // Dedupe (preserve order) — the allow-list is a set; empty = every branch.
+    const branches = [...new Set(body.branches ?? [])];
 
     await db
       .insert(projectSlackSettings)
-      .values({ projectId, enabled: body.enabled, channelId, channelName })
+      .values({ projectId, enabled: body.enabled, channelId, channelName, branches })
       .onConflictDoUpdate({
         target: projectSlackSettings.projectId,
-        set: { enabled: body.enabled, channelId, channelName, updatedAt: new Date() },
+        set: { enabled: body.enabled, channelId, channelName, branches, updatedAt: new Date() },
       });
 
     const [setting, integration] = await Promise.all([

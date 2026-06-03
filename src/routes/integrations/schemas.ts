@@ -57,6 +57,8 @@ export const ProjectSlackResponse = z
     channel: ChannelSchema,
     /** Resolved channel actually used (override ?? org default). */
     effectiveChannel: ChannelSchema,
+    /** Branch allow-list: post only for these branches. Empty = every branch. */
+    branches: z.array(z.string()),
   })
   .openapi('ProjectSlackResponse');
 
@@ -65,6 +67,8 @@ export const UpdateProjectSlackBody = z
     enabled: z.boolean(),
     channelId: z.string().min(1).max(64).nullable().optional(),
     channelName: z.string().min(1).max(120).nullable().optional(),
+    /** Branch allow-list (exact branch names). Omitted/empty = post for every branch. */
+    branches: z.array(z.string().trim().min(1).max(255)).max(50).optional(),
   })
   .openapi('UpdateProjectSlackBody');
 
@@ -123,6 +127,7 @@ export function serializeProjectSlack(
     enabled,
     channel: override,
     effectiveChannel: effective,
+    branches: setting?.branches ?? [],
   };
 }
 

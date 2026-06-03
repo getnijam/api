@@ -104,6 +104,12 @@ export async function dispatchRunNotification(input: DispatchInput): Promise<voi
     const projectSetting = await getProjectSetting(run.projectId);
     if (projectSetting && !projectSetting.enabled) return; // project muted
 
+    // Branch allow-list (per-project): when set, only post for those branches.
+    // Empty list = no filter (post for every branch). A run with no branch is
+    // excluded whenever a non-empty allow-list is configured.
+    const branches = projectSetting?.branches ?? [];
+    if (branches.length > 0 && (!run.branch || !branches.includes(run.branch))) return;
+
     // Project override wins, else the org default. If neither is set there's no
     // channel to post to — e.g. connected but a default channel was never *saved*
     // (the "Send test message" button can post to a not-yet-saved selection, which
