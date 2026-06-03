@@ -1,5 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { runs } from '../../db/schema/index.js';
@@ -15,7 +15,7 @@ const finalizeRunRoute = createRoute({
   path: '/v1/runs/{id}',
   operationId: 'finalizeRun',
   tags: ['runs'],
-  summary: 'Finalize a non-sharded run (the reporter calls this at the end of a run)',
+  summary: 'Finalize a run or shard (the reporter calls this when a run / shard ends)',
   middleware: [requireIngestKey] as const,
   request: {
     params: z.object({ id: z.string().uuid() }),
@@ -31,23 +31,35 @@ const finalizeRunRoute = createRoute({
 export function registerFinalizeRun(app: OpenAPIHono<AppEnv>): void {
   app.openapi(finalizeRunRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const { finishedAt } = c.req.valid('json');
+    const { finishedAt, shardIndex } = c.req.valid('json');
     const key = c.get('secretKey');
 
     const run = await db.query.runs.findFirst({ where: eq(runs.id, id), with: { project: true } });
     if (!run || !keyAllowsProject(key, run.project)) return c.json(apiError('RUN_NOT_FOUND'), 404);
 
-    // Sharded runs are completed explicitly by a single post-matrix CI step
-    // (POST /v1/runs/complete), never an individual shard — shards can't know when
-    // the others finish. The current reporter already skips finalize when sharded;
-    // this short-circuit also covers older reporters. Just record activity (for the
-    // stale-run reaper) and ack, leaving the run open.
+    // Sharded run (`--shard=i/N`): each shard finalizes independently, so record this
+    // shard's index (idempotent set-add) and complete the clubbed run only once every
+    // shard has reported — Playwright tells us the total, so no extra step is needed.
+    // The set-add returns the post-update set (fresh count, race-safe) and bumps
+    // updatedAt, keeping the run "fresh" for the stale-run reaper while shards finish.
     if (run.shardTotal) {
-      await db.update(runs).set({ updatedAt: new Date() }).where(eq(runs.id, id));
-      return c.json({ ok: true as const }, 200);
+      let reported = run.shardsReported;
+      if (shardIndex != null) {
+        const [updated] = await db
+          .update(runs)
+          .set({
+            shardsReported: sql`(SELECT array_agg(DISTINCT e) FROM unnest(array_append(${runs.shardsReported}, ${shardIndex}::int)) AS e)`,
+            updatedAt: new Date(),
+          })
+          .where(eq(runs.id, id))
+          .returning({ shardsReported: runs.shardsReported });
+        reported = updated?.shardsReported ?? reported;
+      }
+      if (reported.length < run.shardTotal) return c.json({ ok: true as const }, 200); // wait for the rest
     }
 
-    // Non-sharded: finalize from the streamed executions (atomic, exactly-once notify).
+    // All shards in (or a non-sharded run): finalize from the streamed executions
+    // (atomic claim → terminal status + exactly-once Slack notification).
     await completeRunFromExecutions(run, new Date(finishedAt));
     return c.json({ ok: true as const }, 200);
   });
