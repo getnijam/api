@@ -23,6 +23,9 @@ export const ErrorCodes = {
   RESET_TOKEN_EXPIRED: 'RESET_TOKEN_EXPIRED',
   RESET_TOKEN_USED: 'RESET_TOKEN_USED',
 
+  // Auth – social login (Google / GitHub OAuth)
+  OAUTH_NOT_CONFIGURED: 'OAUTH_NOT_CONFIGURED',
+
   // Session
   UNAUTHORIZED: 'UNAUTHORIZED',
   SESSION_EXPIRED: 'SESSION_EXPIRED',
@@ -106,6 +109,7 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   RESET_TOKEN_INVALID: 'This password reset link is invalid. Please request a new one.',
   RESET_TOKEN_EXPIRED: 'This password reset link has expired. Please request a new one.',
   RESET_TOKEN_USED: 'This password reset link has already been used. Please request a new one.',
+  OAUTH_NOT_CONFIGURED: 'Social login is not available right now. Please try again later.',
   UNAUTHORIZED: 'Please sign in to continue.',
   SESSION_EXPIRED: 'Your session has expired. Please sign in again.',
   FORBIDDEN: "You don't have permission to do this. Ask an organization admin.",

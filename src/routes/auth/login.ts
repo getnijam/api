@@ -3,11 +3,10 @@ import { hash, verify } from '@node-rs/argon2';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
-import { sessions, users } from '../../db/schema/index.js';
+import { users } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
-import { generateToken, hashToken } from '../../lib/crypto.js';
-import { setSessionCookie, SESSION_TTL_MS } from '../../lib/cookies.js';
 import { publicUser } from '../../lib/user.js';
+import { createSession } from '../../services/session.js';
 import { issueVerificationToken } from '../../services/verification.js';
 import type { AppEnv } from '../../lib/types.js';
 import { LoginBody, UserResponse } from './schemas.js';
@@ -34,9 +33,12 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
     const { email, password } = c.req.valid('json');
     const user = await db.query.users.findFirst({ where: eq(users.email, email) });
 
-    // CRITICAL: always run a verify, even when the user doesn't exist.
+    // CRITICAL: always run a verify, even when the user doesn't exist OR is an
+    // OAuth-only account with no password. This keeps response timing constant so
+    // attackers can't probe account existence (an OAuth-only account is
+    // indistinguishable here from a wrong password — INVALID_CREDENTIALS either way).
     let ok = false;
-    if (user) {
+    if (user?.passwordHash) {
       ok = await verify(user.passwordHash, password);
     } else {
       await verify(await dummyHashPromise, password);
@@ -51,13 +53,7 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
       return c.json(apiError('EMAIL_NOT_VERIFIED'), 401);
     }
 
-    const rawToken = generateToken();
-    const tokenHash = hashToken(rawToken);
-    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-
-    await db.insert(sessions).values({ userId: user.id, tokenHash, expiresAt });
-    setSessionCookie(c, rawToken);
-
+    await createSession(c, user.id);
     return c.json({ user: publicUser(user) }, 200);
   });
 }
