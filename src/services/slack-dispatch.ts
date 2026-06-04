@@ -76,7 +76,8 @@ function topTests(executions: TestExecution[]): RunMessageTest[] {
     out.push({ file: final.file, title: final.title, status, error: final.errorMessage });
   }
   // Failures before flakes, so the most actionable lines show first.
-  out.sort((a, b) => (a.status === b.status ? 0 : a.status === 'failed' ? -1 : 1));
+  const rank = (status: string) => (status === 'failed' ? 0 : 1);
+  out.sort((a, b) => rank(a.status) - rank(b.status));
   return out;
 }
 
