@@ -100,7 +100,13 @@ export const CreateExecutionsBody = z
 
 // ---- Responses ----
 
-export const RunCreatedResponse = z.object({ id: z.string().uuid() }).openapi('RunCreatedResponse');
+export const RunCreatedResponse = z
+  .object({
+    id: z.string().uuid(),
+    /** Dashboard URL for this run — the reporter prints it so CI logs are clickable. */
+    url: z.string(),
+  })
+  .openapi('RunCreatedResponse');
 export const OkResponse = z.object({ ok: z.literal(true) }).openapi('OkResponse');
 
 export const ArtifactKind = z.enum(['trace', 'screenshot', 'video']);

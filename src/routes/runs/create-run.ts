@@ -76,6 +76,11 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
         : undefined);
 
     if (!run) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
-    return c.json({ id: run.id }, 201);
+
+    // The run's dashboard URL — returned so the reporter can print a clickable link
+    // in CI/terminal logs. WEB_URL is the same origin used for email/Slack links.
+    const webBase = (process.env.WEB_URL ?? 'http://localhost:5173').replace(/\/+$/, '');
+    const url = `${webBase}/orgs/${project.orgId}/projects/${project.id}/runs/${run.id}`;
+    return c.json({ id: run.id, url }, 201);
   });
 }
