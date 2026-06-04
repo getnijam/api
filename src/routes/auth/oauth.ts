@@ -58,7 +58,7 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
   app.get('/v1/auth/oauth/:provider/link', requireAuth, (c) => {
     const provider = c.req.param('provider');
     const next = safeNext(c.req.query('next'));
-    const back = (reason: string) => c.redirect(`${webUrl()}${next}?oauthError=${reason}`);
+    const back = (reason: string) => c.redirect(`${webUrl()}${next}?connectError=${reason}`);
     if (!isProvider(provider)) return back('unavailable');
     try {
       getOAuthConfig(provider);
@@ -90,10 +90,13 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
     }
 
     const isLink = state.mode === 'link';
-    // Link failures return to the page it started from (the account page); login
-    // failures return to /login.
+    // Link mode returns to the page it started from with `connected`/`connectError`
+    // (the account-menu component reacts to those); login mode returns to /login with
+    // `oauthError` (the login page reacts to that). Keeping them distinct stops the
+    // account dialog from re-opening on a login failure, and vice versa.
     const failBase = isLink ? `${webUrl()}${state.next}` : `${webUrl()}/login`;
-    const fail = (reason: string) => c.redirect(`${failBase}?oauthError=${reason}`);
+    const failParam = isLink ? 'connectError' : 'oauthError';
+    const fail = (reason: string) => c.redirect(`${failBase}?${failParam}=${reason}`);
 
     if (denied || !code) return fail('denied');
 
@@ -103,7 +106,7 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
       if (isLink) {
         if (!state.userId) return fail('failed');
         await linkProviderToUser(state.userId, identity);
-        return c.redirect(`${webUrl()}${state.next}?linked=${providerParam}`);
+        return c.redirect(`${webUrl()}${state.next}?connected=${providerParam}`);
       }
 
       const user = await resolveOAuthLogin(identity);
