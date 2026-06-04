@@ -62,4 +62,5 @@ New routes live in `src/routes/<domain>/`, are registered via a `registerXxx(app
 - ❌ Store raw tokens — always sha256 first. ❌ Reveal account existence in errors (`INVALID_CREDENTIALS` for unknown email + wrong password alike).
 - ❌ Introduce Redis / a job queue / microservices — Postgres only, monolith. ❌ Use S3 — R2 only.
 - ❌ Swallow errors in local try/catch. ❌ Add deps without confirming necessity. ❌ Write tests in v0.1 unless critical.
+- ❌ **Ternary hell** — never nest ternaries (`a ? b : c ? d : e`, or a ternary inside a branch); one `cond ? a : b` level max. Use a lookup object, an early-return helper, or `if`/`else`. ❌ **IIFEs** (`(() => { … })()`) — name the function and call it.
 - ❌ Change the error-envelope shape, stack choices, or these guard rails without asking.
