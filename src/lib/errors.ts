@@ -25,6 +25,9 @@ export const ErrorCodes = {
 
   // Auth – social login (Google / GitHub OAuth)
   OAUTH_NOT_CONFIGURED: 'OAUTH_NOT_CONFIGURED',
+  WRONG_PASSWORD: 'WRONG_PASSWORD',
+  LAST_LOGIN_METHOD: 'LAST_LOGIN_METHOD',
+  OAUTH_ACCOUNT_IN_USE: 'OAUTH_ACCOUNT_IN_USE',
 
   // Session
   UNAUTHORIZED: 'UNAUTHORIZED',
@@ -110,6 +113,10 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   RESET_TOKEN_EXPIRED: 'This password reset link has expired. Please request a new one.',
   RESET_TOKEN_USED: 'This password reset link has already been used. Please request a new one.',
   OAUTH_NOT_CONFIGURED: 'Social login is not available right now. Please try again later.',
+  WRONG_PASSWORD: 'Your current password is incorrect.',
+  LAST_LOGIN_METHOD:
+    "This is your only way to sign in — set a password or link another provider before removing it.",
+  OAUTH_ACCOUNT_IN_USE: 'That account is already linked to a different Nijam user.',
   UNAUTHORIZED: 'Please sign in to continue.',
   SESSION_EXPIRED: 'Your session has expired. Please sign in again.',
   FORBIDDEN: "You don't have permission to do this. Ask an organization admin.",

@@ -4,8 +4,14 @@ import { getOAuthConfig, type OAuthProvider } from '../../services/oauth-config.
 import { signState, verifyState, safeNext } from '../../services/oauth-state.js';
 import { googleAuthorizeUrl, googleIdentity } from '../../services/oauth/google.js';
 import { githubAuthorizeUrl, githubIdentity } from '../../services/oauth/github.js';
-import { resolveOAuthLogin, OAuthLoginError } from '../../services/oauth-login.js';
+import {
+  resolveOAuthLogin,
+  linkProviderToUser,
+  OAuthLoginError,
+  OAuthLinkError,
+} from '../../services/oauth-login.js';
 import { createSession } from '../../services/session.js';
+import { requireAuth } from '../../middleware/require-auth.js';
 import type { OAuthIdentity } from '../../services/oauth/types.js';
 import type { AppEnv } from '../../lib/types.js';
 
@@ -26,19 +32,19 @@ function fetchIdentity(provider: OAuthProvider, code: string): Promise<OAuthIden
 }
 
 /**
- * Google / GitHub social login. Two **plain** (non-OpenAPI) routes the web app
- * drives with top-level navigation (`<a href>`), so they always redirect rather
- * than return JSON — never called by the generated client.
+ * Google / GitHub social login + account linking. **Plain** (non-OpenAPI) routes the
+ * web app drives with top-level navigation (`<a href>`), so they always redirect
+ * rather than return JSON — never called by the generated client.
  */
 export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
-  // Begin the dance: mint a signed state and redirect to the provider's consent screen.
+  // Begin sign-in: mint a 'login' state and redirect to the provider's consent screen.
   app.get('/v1/auth/oauth/:provider/start', (c) => {
     const provider = c.req.param('provider');
     const next = safeNext(c.req.query('next'));
     if (!isProvider(provider)) return c.redirect(`${webUrl()}/login?oauthError=unavailable`);
     try {
       getOAuthConfig(provider); // 503 if the provider isn't configured
-      const state = signState({ provider, next }); // 503 if OAUTH_STATE_SECRET unset
+      const state = signState({ provider, next, mode: 'login' });
       return c.redirect(authorizeUrl(provider, state));
     } catch {
       // Not configured (or state secret missing) → bounce back with a friendly notice.
@@ -46,35 +52,65 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
     }
   });
 
-  // Provider redirect target: verify state, resolve the user, set the session cookie,
-  // and bounce into the app. Soft-fails to /login with an `oauthError` reason.
+  // Begin "connect from settings": only a signed-in user can link — the state carries
+  // their id (signed), so the callback binds the provider to THIS account. requireAuth
+  // passes because the same-site session cookie rides along on the top-level nav.
+  app.get('/v1/auth/oauth/:provider/link', requireAuth, (c) => {
+    const provider = c.req.param('provider');
+    const next = safeNext(c.req.query('next'));
+    const back = (reason: string) => c.redirect(`${webUrl()}${next}?oauthError=${reason}`);
+    if (!isProvider(provider)) return back('unavailable');
+    try {
+      getOAuthConfig(provider);
+      const state = signState({ provider, next, mode: 'link', userId: c.get('user').id });
+      return c.redirect(authorizeUrl(provider, state));
+    } catch {
+      return back('unavailable');
+    }
+  });
+
+  // Provider redirect target (shared by login + link). Verifies state, then either
+  // signs the user in (login) or attaches the provider to the signed-in user (link),
+  // and bounces back into the app. Soft-fails with an `oauthError` reason.
   app.get('/v1/auth/oauth/:provider/callback', async (c) => {
     const providerParam = c.req.param('provider');
     const code = c.req.query('code');
     const stateRaw = c.req.query('state');
     const denied = c.req.query('error');
 
-    const fail = (reason: string) => c.redirect(`${webUrl()}/login?oauthError=${reason}`);
-    if (!isProvider(providerParam)) return fail('unavailable');
-
-    let next = '/orgs';
+    // Decode state first — it tells us the mode and where to bounce on failure.
+    let state;
     try {
-      const state = verifyState(stateRaw ?? '');
-      next = state.next;
-      if (state.provider !== providerParam) return fail('invalid'); // path/state mismatch
+      state = verifyState(stateRaw ?? '');
     } catch {
-      return fail('invalid');
+      return c.redirect(`${webUrl()}/login?oauthError=invalid`);
     }
+    if (!isProvider(providerParam) || state.provider !== providerParam) {
+      return c.redirect(`${webUrl()}/login?oauthError=invalid`);
+    }
+
+    const isLink = state.mode === 'link';
+    // Link failures return to the page it started from (the account page); login
+    // failures return to /login.
+    const failBase = isLink ? `${webUrl()}${state.next}` : `${webUrl()}/login`;
+    const fail = (reason: string) => c.redirect(`${failBase}?oauthError=${reason}`);
 
     if (denied || !code) return fail('denied');
 
     try {
       const identity = await fetchIdentity(providerParam, code);
+
+      if (isLink) {
+        if (!state.userId) return fail('failed');
+        await linkProviderToUser(state.userId, identity);
+        return c.redirect(`${webUrl()}${state.next}?linked=${providerParam}`);
+      }
+
       const user = await resolveOAuthLogin(identity);
       await createSession(c, user.id);
-      return c.redirect(`${webUrl()}${next}`);
+      return c.redirect(`${webUrl()}${state.next}`);
     } catch (err) {
-      if (err instanceof OAuthLoginError) return fail(err.reason);
+      if (err instanceof OAuthLoginError || err instanceof OAuthLinkError) return fail(err.reason);
       Sentry.captureException(err);
       console.error('[nijam] oauth callback failed', err);
       return fail('failed');

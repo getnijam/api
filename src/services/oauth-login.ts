@@ -12,6 +12,50 @@ export class OAuthLoginError extends Error {
   }
 }
 
+/** A reason linking a provider to a signed-in user failed. */
+export class OAuthLinkError extends Error {
+  constructor(public readonly reason: 'unverified_email' | 'in_use' | 'email_mismatch') {
+    super(reason);
+    this.name = 'OAuthLinkError';
+  }
+}
+
+/**
+ * Attach a provider identity to an **existing, signed-in** user (the "connect from
+ * settings" flow). The provider's email must be **verified** AND **match the
+ * account's email** — so every sign-in method for an account resolves to the same
+ * identity. Also refuses an identity already linked to a *different* user.
+ */
+export async function linkProviderToUser(userId: string, identity: OAuthIdentity): Promise<void> {
+  if (!identity.email || !identity.emailVerified) throw new OAuthLinkError('unverified_email');
+
+  const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  if (!user) throw new Error('link target user not found'); // edge: deleted mid-flow
+
+  // Strict policy: a linked provider must use the same email as the account.
+  if (identity.email.toLowerCase() !== user.email.toLowerCase()) {
+    throw new OAuthLinkError('email_mismatch');
+  }
+
+  const existing = await db.query.oauthAccounts.findFirst({
+    where: and(
+      eq(oauthAccounts.provider, identity.provider),
+      eq(oauthAccounts.providerUserId, identity.providerUserId),
+    ),
+  });
+  if (existing) {
+    if (existing.userId !== userId) throw new OAuthLinkError('in_use');
+    return; // already linked to this user — no-op
+  }
+
+  await db.insert(oauthAccounts).values({
+    userId,
+    provider: identity.provider,
+    providerUserId: identity.providerUserId,
+    email: identity.email,
+  });
+}
+
 /**
  * Resolve an OAuth identity to a Nijam user — **email is the identity key**:
  *

@@ -7,6 +7,7 @@ export type PublicUser = {
   emailVerifiedAt: string | null;
   hasAvatar: boolean;
   avatarUpdatedAt: string | null;
+  hasPassword: boolean;
   createdAt: string;
 };
 
@@ -19,6 +20,8 @@ export function publicUser(user: User): PublicUser {
     emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
     hasAvatar: user.avatarObjectKey !== null,
     avatarUpdatedAt: user.avatarUpdatedAt ? user.avatarUpdatedAt.toISOString() : null,
+    // Drives the UI's "set a password" vs "change password" + unlink-safety hints.
+    hasPassword: user.passwordHash !== null,
     createdAt: user.createdAt.toISOString(),
   };
 }

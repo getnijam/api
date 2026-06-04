@@ -8,6 +8,8 @@ import { registerResendVerification } from './resend-verification.js';
 import { registerForgotPassword } from './forgot-password.js';
 import { registerResetPassword } from './reset-password.js';
 import { registerOAuthRoutes } from './oauth.js';
+import { registerOAuthAccounts } from './oauth-accounts.js';
+import { registerUpdatePassword } from './update-password.js';
 import { registerMe } from './me.js';
 import { registerUpdateMe } from './update-me.js';
 import { registerUploadMyAvatar } from './upload-avatar.js';
@@ -24,6 +26,8 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>): void {
   registerForgotPassword(app);
   registerResetPassword(app);
   registerOAuthRoutes(app);
+  registerOAuthAccounts(app);
+  registerUpdatePassword(app);
   registerMe(app);
   registerUpdateMe(app);
   registerUploadMyAvatar(app);

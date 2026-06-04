@@ -12,8 +12,12 @@ const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes to complete the consent dance
 
 export interface OAuthState {
   provider: OAuthProvider;
-  /** Same-origin relative path to land on after login (validated by safeNext). */
+  /** Same-origin relative path to land on afterwards (validated by safeNext). */
   next: string;
+  /** 'login' = sign in / sign up; 'link' = attach this provider to an existing user. */
+  mode: 'login' | 'link';
+  /** The user to link to (link mode only) — read from the session when the flow began. */
+  userId?: string;
 }
 
 function stateKey(): Buffer {
@@ -38,6 +42,8 @@ export function signState(state: OAuthState): string {
     JSON.stringify({
       p: state.provider,
       n: safeNext(state.next),
+      m: state.mode,
+      u: state.userId,
       x: randomUUID(),
       e: Date.now() + STATE_TTL_MS,
     }),
@@ -55,7 +61,7 @@ export function verifyState(raw: string): OAuthState {
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) throw new Error('oauth state signature mismatch');
 
-  let decoded: { p?: string; n?: string; e?: number };
+  let decoded: { p?: string; n?: string; m?: string; u?: string; e?: number };
   try {
     decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
   } catch {
@@ -64,5 +70,10 @@ export function verifyState(raw: string): OAuthState {
   if ((decoded.p !== 'google' && decoded.p !== 'github') || !decoded.e || decoded.e < Date.now()) {
     throw new Error('oauth state invalid or expired');
   }
-  return { provider: decoded.p, next: safeNext(decoded.n) };
+  return {
+    provider: decoded.p,
+    next: safeNext(decoded.n),
+    mode: decoded.m === 'link' ? 'link' : 'login',
+    userId: decoded.u,
+  };
 }
