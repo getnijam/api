@@ -2,8 +2,8 @@ import { z } from '@hono/zod-openapi';
 import type { Project, Run } from '../../db/schema/index.js';
 
 /** Card-glyph keys. Stored as short keys; the frontend owns the visual mapping. */
-export const ICON_KEYS = ['layers', 'flask', 'git', 'code', 'docs', 'flow', 'pulse', 'home'] as const;
-export const COLOR_KEYS = ['emerald', 'indigo', 'amber', 'sky', 'pink', 'teal'] as const;
+export const ICON_KEYS = ['dashboard', 'browser', 'support', 'finance', 'testing', 'education', 'travel', 'mobile', 'gaming', 'blockchain', 'design', 'database'] as const;
+export const COLOR_KEYS = ['emerald', 'indigo', 'amber', 'sky', 'pink', 'teal', 'rose', 'violet', 'orange'] as const;
 
 export const CreateProjectBody = z
   .object({
@@ -40,7 +40,6 @@ export const ProjectStats = z
     passRate: z.number(),
     runCount: z.number().int(),
     testsCount: z.number().int(),
-    flakyCount: z.number().int(),
     /** Mean wall-clock run duration (seconds) over the last 15 finalized runs; null if none. */
     avgDurationSec: z.number().nullable(),
     lastRunAt: z.string().datetime(),
@@ -123,9 +122,6 @@ function toRunBar(r: Run): z.infer<typeof RunBar> {
  * Derive a project's rollup from its most-recent runs (passed newest-first).
  * Only **finalized** runs (those with stored stats) count toward health and the
  * chart; `runCount` is the project's total run count (running runs included).
- *
- * NOTE: `flakyCount` is the latest run's flaky count — a cheap proxy. True
- * distinct-flaky-test tracking arrives with the Flaky tests page (Phase 10).
  */
 export function buildProjectRollup(recentRuns: Run[], totalRunCount: number): ProjectRollup {
   const finalized = recentRuns.filter((r) => r.statTotal !== null);
@@ -154,7 +150,6 @@ export function buildProjectRollup(recentRuns: Run[], totalRunCount: number): Pr
       passRate,
       runCount: totalRunCount,
       testsCount: latest.statTotal ?? 0,
-      flakyCount: latest.statFlaky ?? 0,
       avgDurationSec,
       lastRunAt: latest.startedAt.toISOString(),
       ciProvider: latest.ciProvider,
@@ -202,6 +197,23 @@ export const FlakyTestsResponse = z
     runWindow: z.number().int(),
   })
   .openapi('FlakyTestsResponse');
+
+/** One day's flaky-test count in the trend chart. */
+export const FlakyTrendPoint = z
+  .object({
+    /** Calendar day (YYYY-MM-DD, UTC) the runs were recorded. */
+    date: z.string(),
+    /** Total flaky tests across that day's finalized runs. */
+    count: z.number().int(),
+  })
+  .openapi('FlakyTrendPoint');
+
+export const FlakyTrendResponse = z
+  .object({
+    /** Days that had ≥1 flaky test, oldest → newest (days with none are omitted). */
+    points: z.array(FlakyTrendPoint),
+  })
+  .openapi('FlakyTrendResponse');
 
 // ---- Test detail (Phase 9b) ----
 
