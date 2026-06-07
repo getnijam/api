@@ -1,0 +1,37 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import { eq } from 'drizzle-orm';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { db } from '../../db/client.js';
+import { githubInstallations } from '../../db/schema/index.js';
+import { ApiErrorSchema } from '../../lib/errors.js';
+import { requireAuth } from '../../middleware/require-auth.js';
+import { assertOrgAdmin } from '../../services/org.js';
+import type { AppEnv } from '../../lib/types.js';
+import { GitHubOkResponse } from './schemas.js';
+
+const route = createRoute({
+  method: 'delete',
+  path: '/v1/orgs/{orgId}/integrations/github',
+  operationId: 'disconnectOrgGithub',
+  tags: ['integrations'],
+  summary: 'Disconnect GitHub (removes the connection; uninstall the app in GitHub to fully revoke)',
+  middleware: [requireAuth] as const,
+  request: { params: z.object({ orgId: z.string().uuid() }) },
+  responses: {
+    200: { content: { 'application/json': { schema: GitHubOkResponse } }, description: 'OK' },
+    401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not an admin' },
+    404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
+  },
+});
+
+export function registerDisconnectOrgGithub(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(route, async (c) => {
+    const { orgId } = c.req.valid('param');
+    await assertOrgAdmin(c.get('user').id, orgId);
+    // We only drop our record — the GitHub App stays installed until the user removes
+    // it from their GitHub org/repo settings (we can't uninstall on their behalf).
+    await db.delete(githubInstallations).where(eq(githubInstallations.orgId, orgId));
+    return c.json({ ok: true as const }, 200);
+  });
+}

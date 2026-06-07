@@ -84,6 +84,13 @@ export const ErrorCodes = {
   SLACK_AUTH_FAILED: 'SLACK_AUTH_FAILED',
   SLACK_API_ERROR: 'SLACK_API_ERROR',
 
+  // Integrations — GitHub
+  GITHUB_NOT_CONFIGURED: 'GITHUB_NOT_CONFIGURED',
+  GITHUB_NOT_CONNECTED: 'GITHUB_NOT_CONNECTED',
+  GITHUB_STATE_INVALID: 'GITHUB_STATE_INVALID',
+  GITHUB_INSTALL_FAILED: 'GITHUB_INSTALL_FAILED',
+  GITHUB_API_ERROR: 'GITHUB_API_ERROR',
+
   // Billing / plan limits
   USAGE_LIMIT_REACHED: 'USAGE_LIMIT_REACHED',
   SEAT_LIMIT_REACHED: 'SEAT_LIMIT_REACHED',
@@ -157,6 +164,11 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   SLACK_STATE_INVALID: 'This Slack connection link is invalid or has expired. Please try again.',
   SLACK_AUTH_FAILED: "We couldn't connect to Slack. Please try again.",
   SLACK_API_ERROR: "Slack returned an error. Please try again.",
+  GITHUB_NOT_CONFIGURED: 'GitHub is not available right now. Please try again later.',
+  GITHUB_NOT_CONNECTED: 'Install the Nijam GitHub App for this organization first.',
+  GITHUB_STATE_INVALID: 'This GitHub connection link is invalid or has expired. Please try again.',
+  GITHUB_INSTALL_FAILED: "We couldn't finish connecting GitHub. Please try again.",
+  GITHUB_API_ERROR: 'GitHub returned an error. Please try again.',
   USAGE_LIMIT_REACHED:
     "You've reached the Free plan's monthly test limit. Upgrade to Pro to keep reporting.",
   SEAT_LIMIT_REACHED:

@@ -6,6 +6,7 @@ import { projects, runs, secretKeys } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
 import { keyAllowsProject } from '../../services/secret-keys.js';
+import { dispatchRunStarted } from '../../services/github-dispatch.js';
 import type { AppEnv } from '../../lib/types.js';
 import { CreateRunBody, RunCreatedResponse } from './schemas.js';
 
@@ -76,6 +77,10 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
         : undefined);
 
     if (!run) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
+
+    // Only the shard that actually opened the run posts the in-progress PR check
+    // (fire-and-forget, soft-fail — never blocks ingestion).
+    if (inserted) void dispatchRunStarted({ run: inserted, project });
 
     // The run's dashboard URL — returned so the reporter can print a clickable link
     // in CI/terminal logs. WEB_URL is the same origin used for email/Slack links.

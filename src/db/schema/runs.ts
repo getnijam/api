@@ -40,6 +40,14 @@ export const runs = pgTable(
     ciRunId: text('ci_run_id'),
     ciRunUrl: text('ci_run_url'),
 
+    // GitHub PR integration — set when the run's org has the GitHub App installed
+    // and the run carries PR context. The check run is created "in progress" on run
+    // start and updated to green/red on finalize; the comment is the sticky PR
+    // comment we update each run. Stored as text — GitHub ids are large integers we
+    // only ever echo back to the GitHub API.
+    githubCheckRunId: text('github_check_run_id'),
+    githubCommentId: text('github_comment_id'),
+
     // Lifecycle (timestamps come from the reporter payload, so no defaults)
     startedAt: timestamp('started_at').notNull(),
     finishedAt: timestamp('finished_at'),

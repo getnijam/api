@@ -1,0 +1,65 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import { eq } from 'drizzle-orm';
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { db } from '../../db/client.js';
+import { projects, projectGithubSettings } from '../../db/schema/index.js';
+import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
+import { requireAuth } from '../../middleware/require-auth.js';
+import { getMembership } from '../../services/org.js';
+import { getProjectGithubSetting, getOrgInstallation } from '../../services/github-config.js';
+import type { AppEnv } from '../../lib/types.js';
+import {
+  UpdateProjectGitHubBody,
+  ProjectGitHubResponse,
+  serializeProjectGitHub,
+} from './schemas.js';
+
+const route = createRoute({
+  method: 'put',
+  path: '/v1/projects/{projectId}/integrations/github',
+  operationId: 'updateProjectGithubSettings',
+  tags: ['integrations'],
+  summary: "Set a project's GitHub posting (mute / branch allow-list)",
+  middleware: [requireAuth] as const,
+  request: {
+    params: z.object({ projectId: z.string().uuid() }),
+    body: { content: { 'application/json': { schema: UpdateProjectGitHubBody } } },
+  },
+  responses: {
+    200: { content: { 'application/json': { schema: ProjectGitHubResponse } }, description: 'OK' },
+    401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
+    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not an admin' },
+    404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
+  },
+});
+
+export function registerUpdateProjectGithub(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(route, async (c) => {
+    const { projectId } = c.req.valid('param');
+    const body = c.req.valid('json');
+
+    // Anti-enumeration: non-members get the project's own 404; non-admin members 403.
+    const project = await db.query.projects.findFirst({ where: eq(projects.id, projectId) });
+    if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
+    const member = await getMembership(c.get('user').id, project.orgId);
+    if (!member) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
+    if (member.role !== 'admin') throw new HttpError(403, 'FORBIDDEN');
+
+    // Dedupe (preserve order) — the allow-list is a set; empty = every branch.
+    const branches = [...new Set(body.branches ?? [])];
+
+    await db
+      .insert(projectGithubSettings)
+      .values({ projectId, enabled: body.enabled, branches })
+      .onConflictDoUpdate({
+        target: projectGithubSettings.projectId,
+        set: { enabled: body.enabled, branches, updatedAt: new Date() },
+      });
+
+    const [setting, installation] = await Promise.all([
+      getProjectGithubSetting(projectId),
+      getOrgInstallation(project.orgId),
+    ]);
+    return c.json(serializeProjectGitHub(setting, installation), 200);
+  });
+}

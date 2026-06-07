@@ -10,7 +10,8 @@ export const CreateRunBody = z
     startedAt: z.string().datetime(),
     commitSha: z.string().optional(),
     branch: z.string().optional(),
-    prNumber: z.number().int().optional(),
+    // Coerced: the reporter sends PR numbers as strings (CI env vars are strings).
+    prNumber: z.coerce.number().int().optional(),
     repository: z.string().optional(),
     authorEmail: z.string().optional(),
     authorName: z.string().optional(),
