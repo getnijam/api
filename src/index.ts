@@ -6,6 +6,7 @@ import { logger } from 'hono/logger';
 import { apiReference } from '@scalar/hono-api-reference';
 import * as Sentry from '@sentry/node';
 import { apiError, HttpError } from './lib/errors.js';
+import { resolveCorsOrigin } from './lib/origins.js';
 import type { AppEnv } from './lib/types.js';
 import {
   signupLimit,
@@ -43,7 +44,7 @@ app.use('*', logger());
 app.use(
   '*',
   cors({
-    origin: process.env.WEB_URL ?? 'http://localhost:5173',
+    origin: resolveCorsOrigin,
     credentials: true,
   }),
 );
