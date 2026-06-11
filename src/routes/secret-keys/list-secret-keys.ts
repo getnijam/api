@@ -1,5 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, or } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { secretKeys } from '../../db/schema/index.js';
@@ -14,7 +14,7 @@ const listSecretKeysRoute = createRoute({
   path: '/v1/orgs/{orgId}/secret-keys',
   operationId: 'listSecretKeys',
   tags: ['secret-keys'],
-  summary: "List an organization's ingest secret keys (masked)",
+  summary: "List an organization's secret keys (masked) — ingest keys are org-wide, read keys are per-user",
   middleware: [requireAuth] as const,
   request: { params: z.object({ orgId: z.string().uuid() }) },
   responses: {
@@ -27,10 +27,17 @@ const listSecretKeysRoute = createRoute({
 export function registerListSecretKeys(app: OpenAPIHono<AppEnv>): void {
   app.openapi(listSecretKeysRoute, async (c) => {
     const { orgId } = c.req.valid('param');
-    await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
+    const userId = c.get('user').id;
+    await assertOrgMember(userId, orgId); // 404 if not a member
 
     const keys = await db.query.secretKeys.findMany({
-      where: eq(secretKeys.orgId, orgId),
+      // Ingest keys are shared across the org (CI credentials, team-managed); read
+      // keys are personal credentials — each user sees only the read (MCP) keys they
+      // created, never another member's.
+      where: and(
+        eq(secretKeys.orgId, orgId),
+        or(eq(secretKeys.kind, 'ingest'), eq(secretKeys.createdByUserId, userId)),
+      ),
       orderBy: [desc(secretKeys.createdAt)],
       with: { project: true },
     });
