@@ -1,6 +1,7 @@
 import './lib/load-env.js'; // must run before any module that reads process.env
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { apiReference } from '@scalar/hono-api-reference';
@@ -72,8 +73,14 @@ app.doc('/openapi.json', {
   info: { title: 'Nijam API', version: '0.1.0' },
 });
 
+// Brand favicon for the docs page — served straight from ./public as a static file.
+app.get('/favicon.svg', serveStatic({ root: './public' }));
+
 // Interactive, browsable API docs at /docs.
-app.get('/docs', apiReference({ pageTitle: 'Nijam API', spec: { url: '/openapi.json' } }));
+app.get(
+  '/docs',
+  apiReference({ pageTitle: 'Nijam API', favicon: '/favicon.svg', spec: { url: '/openapi.json' } }),
+);
 
 app.notFound((c) => c.json(apiError('NOT_FOUND'), 404));
 
