@@ -1,3 +1,4 @@
+import { and, eq, isNull, lt, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { secretKeys } from '../db/schema/index.js';
 import type { Project, SecretKey } from '../db/schema/index.js';
@@ -54,4 +55,31 @@ export async function mintSecretKey(
 export function keyAllowsProject(key: SecretKey, project: Project): boolean {
   if (key.orgId !== project.orgId) return false;
   return key.scope === 'org' || key.projectId === project.id;
+}
+
+/** At most one `last_used_at` write per key per minute. */
+const LAST_USED_THROTTLE_MS = 60_000;
+
+/**
+ * Stamp a key's `last_used_at` on a successful auth. Fire-and-forget by design —
+ * it never adds latency to, or fails, the request (a missed stamp only affects a
+ * cosmetic "last used" label). Throttled to ≤1 write per key per minute so a
+ * chatty client (an MCP agent, a multi-shard CI run) can't turn every request
+ * into a write; "last used" only needs ~minute granularity. Called from both
+ * key-auth middlewares (`requireIngestKey`, `requireReadAccess`).
+ */
+export function markKeyUsed(keyId: string): void {
+  const cutoff = new Date(Date.now() - LAST_USED_THROTTLE_MS);
+  void db
+    .update(secretKeys)
+    .set({ lastUsedAt: new Date() })
+    .where(
+      and(
+        eq(secretKeys.id, keyId),
+        or(isNull(secretKeys.lastUsedAt), lt(secretKeys.lastUsedAt, cutoff)),
+      ),
+    )
+    .then(undefined, (err: unknown) => {
+      console.error('[nijam] failed to stamp secret key last_used_at', err);
+    });
 }

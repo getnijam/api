@@ -5,6 +5,7 @@ import { secretKeys } from '../db/schema/index.js';
 import { hashToken } from '../lib/crypto.js';
 import { apiError } from '../lib/errors.js';
 import type { AppEnv } from '../lib/types.js';
+import { markKeyUsed } from '../services/secret-keys.js';
 import { requireAuth } from './require-auth.js';
 
 /**
@@ -38,5 +39,6 @@ export const requireReadAccess = createMiddleware<AppEnv>(async (c, next) => {
   }
 
   c.set('secretKey', key);
+  markKeyUsed(key.id); // best-effort, throttled last_used_at stamp
   await next();
 });

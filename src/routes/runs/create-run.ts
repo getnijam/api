@@ -2,7 +2,7 @@ import { createRoute } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
-import { projects, runs, secretKeys } from '../../db/schema/index.js';
+import { projects, runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
 import { keyAllowsProject } from '../../services/secret-keys.js';
@@ -36,9 +36,6 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
     if (!project || !keyAllowsProject(key, project)) {
       return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     }
-
-    // Record last-used at run start (once per run — cheap; avoids a write per execution/artifact).
-    await db.update(secretKeys).set({ lastUsedAt: new Date() }).where(eq(secretKeys.id, key.id));
 
     // Shard clubbing: all matrix shards of one CI run share this key, so the first
     // shard inserts the run and the rest get the same id back. `<ciRunId>#<attempt>`
