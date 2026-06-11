@@ -4,8 +4,8 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
-import { requireAuth } from '../../middleware/require-auth.js';
-import { getMembership } from '../../services/org.js';
+import { requireReadAccess } from '../../middleware/require-read-access.js';
+import { accessorAllowsProject } from '../../services/read-access.js';
 import { buildRunDetail } from '../../services/run-detail.js';
 import type { AppEnv } from '../../lib/types.js';
 import { RunDetailResponse, serializeRun } from './schemas.js';
@@ -16,7 +16,7 @@ const getRunRoute = createRoute({
   operationId: 'getRun',
   tags: ['runs'],
   summary: 'Get a run with its per-spec-file breakdown',
-  middleware: [requireAuth] as const,
+  middleware: [requireReadAccess] as const,
   request: { params: z.object({ id: z.string().uuid() }) },
   responses: {
     200: { content: { 'application/json': { schema: RunDetailResponse } }, description: 'OK' },
@@ -32,10 +32,11 @@ export function registerGetRun(app: OpenAPIHono<AppEnv>): void {
       where: eq(runs.id, id),
       with: { project: true },
     });
-    // Missing OR not-a-member of the project's org → 404 (anti-enumeration).
+    // Missing OR outside the caller's access → 404 (anti-enumeration).
     if (!run) return c.json(apiError('RUN_NOT_FOUND'), 404);
-    const member = await getMembership(c.get('user').id, run.project.orgId);
-    if (!member) return c.json(apiError('RUN_NOT_FOUND'), 404);
+    if (!(await accessorAllowsProject(c, run.project))) {
+      return c.json(apiError('RUN_NOT_FOUND'), 404);
+    }
 
     const executions = await db.query.testExecutions.findMany({
       where: eq(testExecutions.runId, id),

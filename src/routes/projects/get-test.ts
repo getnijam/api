@@ -4,8 +4,8 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { runs, testExecutions, specSources } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
-import { requireAuth } from '../../middleware/require-auth.js';
-import { findProjectForMember } from '../../services/org.js';
+import { requireReadAccess } from '../../middleware/require-read-access.js';
+import { findProjectForAccessor } from '../../services/read-access.js';
 import { buildTestDetail } from '../../services/test-explorer.js';
 import type { AppEnv } from '../../lib/types.js';
 import { TestDetailResponse } from './schemas.js';
@@ -18,7 +18,7 @@ const getTestRoute = createRoute({
   operationId: 'getProjectTest',
   tags: ['projects'],
   summary: 'Get one test case with its run history and latest source version',
-  middleware: [requireAuth] as const,
+  middleware: [requireReadAccess] as const,
   request: { params: z.object({ projectId: z.string().uuid(), testId: z.string().min(1) }) },
   responses: {
     200: { content: { 'application/json': { schema: TestDetailResponse } }, description: 'OK' },
@@ -30,7 +30,7 @@ const getTestRoute = createRoute({
 export function registerGetProjectTest(app: OpenAPIHono<AppEnv>): void {
   app.openapi(getTestRoute, async (c) => {
     const { projectId, testId } = c.req.valid('param');
-    const project = await findProjectForMember(projectId, c.get('user').id);
+    const project = await findProjectForAccessor(c, projectId);
     if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
     const recentRuns = await db.query.runs.findMany({

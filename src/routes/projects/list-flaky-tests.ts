@@ -4,8 +4,8 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
-import { requireAuth } from '../../middleware/require-auth.js';
-import { findProjectForMember } from '../../services/org.js';
+import { requireReadAccess } from '../../middleware/require-read-access.js';
+import { findProjectForAccessor } from '../../services/read-access.js';
 import { buildFlakyTests } from '../../services/test-explorer.js';
 import type { AppEnv } from '../../lib/types.js';
 import { FlakyTestsResponse } from './schemas.js';
@@ -20,7 +20,7 @@ const listFlakyRoute = createRoute({
   operationId: 'listProjectFlakyTests',
   tags: ['projects'],
   summary: 'List tests that were flaky in the last 10 finalized runs',
-  middleware: [requireAuth] as const,
+  middleware: [requireReadAccess] as const,
   request: { params: z.object({ projectId: z.string().uuid() }) },
   responses: {
     200: { content: { 'application/json': { schema: FlakyTestsResponse } }, description: 'OK' },
@@ -32,7 +32,7 @@ const listFlakyRoute = createRoute({
 export function registerListProjectFlakyTests(app: OpenAPIHono<AppEnv>): void {
   app.openapi(listFlakyRoute, async (c) => {
     const { projectId } = c.req.valid('param');
-    const project = await findProjectForMember(projectId, c.get('user').id);
+    const project = await findProjectForAccessor(c, projectId);
     if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
     const recentRuns = await db.query.runs.findMany({

@@ -4,8 +4,8 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
-import { requireAuth } from '../../middleware/require-auth.js';
-import { findProjectForMember } from '../../services/org.js';
+import { requireReadAccess } from '../../middleware/require-read-access.js';
+import { findProjectForAccessor } from '../../services/read-access.js';
 import type { AppEnv } from '../../lib/types.js';
 import { RunListResponse, RunStatusFilter, UNSET_ENV, serializeRun } from './schemas.js';
 
@@ -27,7 +27,7 @@ const listProjectRunsRoute = createRoute({
   operationId: 'listProjectRuns',
   tags: ['runs'],
   summary: 'List runs for a project (filtered + paginated)',
-  middleware: [requireAuth] as const,
+  middleware: [requireReadAccess] as const,
   request: { params: z.object({ projectId: z.string().uuid() }), query: ListQuery },
   responses: {
     200: { content: { 'application/json': { schema: RunListResponse } }, description: 'OK' },
@@ -41,8 +41,8 @@ export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
     const { projectId } = c.req.valid('param');
     const { status, branch, user, environment, page, pageSize } = c.req.valid('query');
 
-    // Access via org membership; not-a-member is indistinguishable from missing.
-    const project = await findProjectForMember(projectId, c.get('user').id);
+    // Access via org membership or secret-key scope; forbidden == missing.
+    const project = await findProjectForAccessor(c, projectId);
     if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
     // Status is a partition: passed = clean pass, flaky = passed-with-retries,

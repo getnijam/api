@@ -61,9 +61,11 @@ export const ErrorCodes = {
   // Projects
   PROJECT_NOT_FOUND: 'PROJECT_NOT_FOUND',
 
-  // Secret keys (ingest credentials)
+  // Secret keys (ingest + read credentials)
   SECRET_KEY_NOT_FOUND: 'SECRET_KEY_NOT_FOUND',
   INGEST_UNAUTHORIZED: 'INGEST_UNAUTHORIZED',
+  INGEST_KEY_REQUIRED: 'INGEST_KEY_REQUIRED',
+  READ_KEY_REQUIRED: 'READ_KEY_REQUIRED',
 
   // Runs / artifacts
   RUN_NOT_FOUND: 'RUN_NOT_FOUND',
@@ -149,6 +151,10 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   PROJECT_NOT_FOUND: 'We could not find that project.',
   SECRET_KEY_NOT_FOUND: 'We could not find that secret key.',
   INGEST_UNAUTHORIZED: 'Invalid or missing API key.',
+  INGEST_KEY_REQUIRED:
+    'This is a read key — uploads need an ingestion key (nij_sk_…). Create one in your dashboard.',
+  READ_KEY_REQUIRED:
+    'This is an ingestion key — it can only upload, never read. Create a read key (nij_rk_…) in your dashboard for the MCP server.',
   RUN_NOT_FOUND: 'We could not find that test run.',
   EXECUTION_NOT_FOUND: 'We could not find that test execution.',
   TEST_NOT_FOUND: 'We could not find that test.',

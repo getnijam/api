@@ -26,6 +26,10 @@ export const requireIngestKey = createMiddleware<AppEnv>(async (c, next) => {
   if (!key) {
     return c.json(apiError('INGEST_UNAUTHORIZED'), 401);
   }
+  // Kinds are strictly separated: a read key can never write.
+  if (key.kind !== 'ingest') {
+    return c.json(apiError('INGEST_KEY_REQUIRED'), 401);
+  }
 
   c.set('secretKey', key);
   await next();

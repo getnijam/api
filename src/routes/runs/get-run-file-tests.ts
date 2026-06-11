@@ -5,8 +5,8 @@ import { db } from '../../db/client.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
 import type { TestAttachment, TestExecution } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
-import { requireAuth } from '../../middleware/require-auth.js';
-import { getMembership } from '../../services/org.js';
+import { requireReadAccess } from '../../middleware/require-read-access.js';
+import { accessorAllowsProject } from '../../services/read-access.js';
 import { testStatus } from '../../services/run-detail.js';
 import { presignGet } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
@@ -18,7 +18,7 @@ const getRunFileTestsRoute = createRoute({
   operationId: 'getRunFileTests',
   tags: ['runs'],
   summary: 'List the tests (with attempts + artifacts) for one spec file in a run',
-  middleware: [requireAuth] as const,
+  middleware: [requireReadAccess] as const,
   request: {
     params: z.object({ runId: z.string().uuid() }),
     query: z.object({ file: z.string().min(1) }),
@@ -55,8 +55,9 @@ export function registerGetRunFileTests(app: OpenAPIHono<AppEnv>): void {
 
     const run = await db.query.runs.findFirst({ where: eq(runs.id, runId), with: { project: true } });
     if (!run) return c.json(apiError('RUN_NOT_FOUND'), 404);
-    const member = await getMembership(c.get('user').id, run.project.orgId);
-    if (!member) return c.json(apiError('RUN_NOT_FOUND'), 404);
+    if (!(await accessorAllowsProject(c, run.project))) {
+      return c.json(apiError('RUN_NOT_FOUND'), 404);
+    }
 
     const execs = await db.query.testExecutions.findMany({
       where: and(eq(testExecutions.runId, runId), eq(testExecutions.file, file)),

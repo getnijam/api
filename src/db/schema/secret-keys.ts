@@ -4,9 +4,12 @@ import { orgs } from './orgs.js';
 import { projects } from './projects.js';
 import { users } from './auth.js';
 
-// Ingest credentials: a CI pipeline authenticates uploads (runs/results/traces)
-// with `Authorization: Bearer <token>`. The raw token is shown once at creation;
-// only its sha256 hash is stored (mirrors sessions / org-invitation tokens).
+// Secret credentials, authenticated via `Authorization: Bearer <token>`. The raw
+// token is shown once at creation; only its sha256 hash is stored (mirrors
+// sessions / org-invitation tokens). Keys come in two strictly separate kinds:
+// 'ingest' (CI uploads runs/results/traces — can never read) and 'read'
+// (integrations like the MCP server query test data — can never write), so a
+// leaked CI key exposes no data and a leaked read key can't pollute it.
 export const secretKeys = pgTable(
   'secret_keys',
   {
@@ -18,6 +21,9 @@ export const secretKeys = pgTable(
     // (scope still reads 'project' so the UI shows "Project removed").
     projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
     scope: text('scope').notNull(), // 'org' | 'project'
+    // Capability, not scope: existing keys predate the split and were minted as
+    // ingest credentials, hence the default.
+    kind: text('kind').$type<'ingest' | 'read'>().notNull().default('ingest'),
     name: text('name').notNull(),
     tokenHash: text('token_hash').notNull().unique(),
     prefix: text('prefix').notNull(), // e.g. 'nij_sk_' — shown before the dots

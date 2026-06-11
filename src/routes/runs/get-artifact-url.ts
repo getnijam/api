@@ -4,8 +4,8 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { testAttachments } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
-import { requireAuth } from '../../middleware/require-auth.js';
-import { getMembership } from '../../services/org.js';
+import { requireReadAccess } from '../../middleware/require-read-access.js';
+import { accessorAllowsProject } from '../../services/read-access.js';
 import { presignGet } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 import { ArtifactUrlResponse } from './schemas.js';
@@ -18,7 +18,7 @@ const getArtifactUrlRoute = createRoute({
   operationId: 'getArtifactUrl',
   tags: ['runs'],
   summary: 'Mint a short-lived (15 min) presigned URL for an artifact, on demand',
-  middleware: [requireAuth] as const,
+  middleware: [requireReadAccess] as const,
   request: { params: z.object({ attachmentId: z.string().uuid() }) },
   responses: {
     200: { content: { 'application/json': { schema: ArtifactUrlResponse } }, description: 'OK' },
@@ -35,10 +35,11 @@ export function registerGetArtifactUrl(app: OpenAPIHono<AppEnv>): void {
       where: eq(testAttachments.id, attachmentId),
       with: { execution: { with: { run: { with: { project: true } } } } },
     });
-    // Missing OR not-a-member of the artifact's org → 404 (anti-enumeration).
+    // Missing OR outside the caller's access → 404 (anti-enumeration).
     if (!attachment) return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
-    const member = await getMembership(c.get('user').id, attachment.execution.run.project.orgId);
-    if (!member) return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
+    if (!(await accessorAllowsProject(c, attachment.execution.run.project))) {
+      return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
+    }
 
     const url = await presignGet(attachment.objectKey, {
       contentType: attachment.contentType,

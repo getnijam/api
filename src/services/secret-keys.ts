@@ -3,13 +3,19 @@ import { secretKeys } from '../db/schema/index.js';
 import type { Project, SecretKey } from '../db/schema/index.js';
 import { generateToken, hashToken } from '../lib/crypto.js';
 
-/** All Nijam ingest credentials share this prefix; stored on the row for masked display. */
-export const SECRET_KEY_PREFIX = 'nij_sk_';
+/**
+ * Token prefixes per key kind — visually distinguishable and secret-scanner
+ * friendly: `nij_sk_` ingest (CI uploads), `nij_rk_` read (MCP/integrations).
+ * Stored on the row for masked display.
+ */
+export const KEY_PREFIXES = { ingest: 'nij_sk_', read: 'nij_rk_' } as const;
+export const SECRET_KEY_PREFIX = KEY_PREFIXES.ingest;
 
 export interface MintSecretKeyInput {
   orgId: string;
   projectId: string | null;
   scope: 'org' | 'project';
+  kind: 'ingest' | 'read';
   name: string;
   createdByUserId: string;
 }
@@ -21,16 +27,18 @@ export interface MintSecretKeyInput {
 export async function mintSecretKey(
   input: MintSecretKeyInput,
 ): Promise<{ key: SecretKey; token: string }> {
-  const token = `${SECRET_KEY_PREFIX}${generateToken(24)}`;
+  const prefix = KEY_PREFIXES[input.kind];
+  const token = `${prefix}${generateToken(24)}`;
   const [key] = await db
     .insert(secretKeys)
     .values({
       orgId: input.orgId,
       projectId: input.projectId,
       scope: input.scope,
+      kind: input.kind,
       name: input.name,
       tokenHash: hashToken(token),
-      prefix: SECRET_KEY_PREFIX,
+      prefix,
       last4: token.slice(-4),
       createdByUserId: input.createdByUserId,
     })

@@ -2,17 +2,28 @@ import { z } from '@hono/zod-openapi';
 import type { Project, SecretKey } from '../../db/schema/index.js';
 
 export const SecretKeyScope = z.enum(['org', 'project']);
+// 'ingest' = CI uploads only (can never read); 'read' = MCP/integration reads
+// only (can never write). Strictly separated so a leaked CI key exposes no data.
+export const SecretKeyKind = z.enum(['ingest', 'read']);
 
 export const CreateSecretKeyBody = z
   .object({
     name: z.string().min(1).max(80),
     scope: SecretKeyScope,
+    // Pre-split clients don't send it; they were always minting ingest keys.
+    kind: SecretKeyKind.default('ingest'),
     // Required iff scope === 'project'; must be omitted for org scope.
     projectId: z.string().uuid().optional(),
   })
   .refine((d) => (d.scope === 'project' ? !!d.projectId : !d.projectId), {
     message: 'Select a project for a project-scoped key.',
     path: ['projectId'],
+  })
+  // Read keys are deliberately org-wide: MCP agents resolve "my project" via
+  // get_projects, so per-project read keys would only fragment that bootstrap.
+  .refine((d) => d.kind !== 'read' || d.scope === 'org', {
+    message: 'Read keys are always org-scoped.',
+    path: ['scope'],
   })
   .openapi('CreateSecretKeyBody');
 
@@ -29,6 +40,7 @@ const secretKeyFields = {
   id: z.string().uuid(),
   name: z.string(),
   scope: SecretKeyScope,
+  kind: SecretKeyKind,
   prefix: z.string(),
   last4: z.string(),
   project: SecretKeyProject.nullable(),
@@ -58,6 +70,7 @@ export function serializeSecretKey(
     id: key.id,
     name: key.name,
     scope: key.scope as z.infer<typeof SecretKeyScope>,
+    kind: key.kind,
     prefix: key.prefix,
     last4: key.last4,
     project:
