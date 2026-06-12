@@ -158,6 +158,17 @@ export function buildProjectRollup(recentRuns: Run[], totalRunCount: number): Pr
   };
 }
 
+/**
+ * Optional run-date range shared by the test-list endpoints (explorer, flaky,
+ * failing). When set, only finalized runs whose `startedAt` falls within the
+ * range are aggregated (still bounded by each endpoint's recent-run window).
+ * ISO-8601 datetimes — the frontend sends the day's start/end instants.
+ */
+export const TestDateRangeQuery = z.object({
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+});
+
 // ---- Test explorer (Phase 9a) ----
 
 export const TestCaseSummary = z
@@ -214,6 +225,21 @@ export const FlakyTrendResponse = z
     points: z.array(FlakyTrendPoint),
   })
   .openapi('FlakyTrendResponse');
+
+// ---- Failing tests ----
+
+export const FailingTestSummary = TestCaseSummary.extend({
+  /** How many of the windowed runs this test failed in. */
+  failCount: z.number().int(),
+}).openapi('FailingTestSummary');
+
+export const FailingTestsResponse = z
+  .object({
+    tests: z.array(FailingTestSummary),
+    /** Number of recent finalized runs scanned (≤ 15). */
+    runWindow: z.number().int(),
+  })
+  .openapi('FailingTestsResponse');
 
 // ---- Test detail (Phase 9b) ----
 

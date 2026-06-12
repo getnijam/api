@@ -1,5 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { and, count, desc, eq, gt, inArray, isNull, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, inArray, isNull, lte, type SQL } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { runs } from '../../db/schema/index.js';
@@ -17,6 +17,9 @@ const ListQuery = z.object({
   user: z.string().optional(),
   /** Exact environment tag, or the `(unset)` sentinel for runs with none. */
   environment: z.string().optional(),
+  /** Inclusive run-date range (ISO-8601 datetimes); filters on `startedAt`. */
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
   page: z.coerce.number().int().min(1).optional().default(1),
   pageSize: z.coerce.number().int().min(1).max(100).optional().default(20),
 });
@@ -39,7 +42,7 @@ const listProjectRunsRoute = createRoute({
 export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
   app.openapi(listProjectRunsRoute, async (c) => {
     const { projectId } = c.req.valid('param');
-    const { status, branch, user, environment, page, pageSize } = c.req.valid('query');
+    const { status, branch, user, environment, from, to, page, pageSize } = c.req.valid('query');
 
     // Access via org membership or secret-key scope; forbidden == missing.
     const project = await findProjectForAccessor(c, projectId);
@@ -55,6 +58,8 @@ export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
     if (user) conditions.push(eq(runs.authorEmail, user));
     if (environment === UNSET_ENV) conditions.push(isNull(runs.environment));
     else if (environment) conditions.push(eq(runs.environment, environment));
+    if (from) conditions.push(gte(runs.startedAt, new Date(from)));
+    if (to) conditions.push(lte(runs.startedAt, new Date(to)));
     const where = and(...conditions);
 
     const totalRows = await db.select({ total: count() }).from(runs).where(where);

@@ -156,6 +156,85 @@ export function buildFlakyTests(
   return out;
 }
 
+// ---- Failing tests ----
+
+export interface FailingTest extends ProjectTest {
+  /** Number of runs in the window where this test failed. */
+  failCount: number;
+  /** ISO time of the most recent failing run — drives the sort. */
+  lastFailAt: string;
+}
+
+/**
+ * Failing tests across a project's recent runs: any test that failed (its final
+ * attempt failed) in at least one of the `runs` window. `failCount` is how many
+ * of those runs it failed in; the summary reflects the most recent run that ran
+ * it, status forced to `failed`. Sorted most-recent failure first, then by fail
+ * count, then title — so the tests failing in the latest runs surface at the top.
+ */
+export function buildFailingTests(
+  runs: { id: string; startedAt: Date }[],
+  execs: TestExecution[],
+): FailingTest[] {
+  const runStartedAt = new Map(runs.map((r) => [r.id, r.startedAt.getTime()]));
+
+  // testId → runId → attempts
+  const byTest = new Map<string, Map<string, TestExecution[]>>();
+  for (const e of execs) {
+    let runsForTest = byTest.get(e.testId);
+    if (!runsForTest) byTest.set(e.testId, (runsForTest = new Map()));
+    const attempts = runsForTest.get(e.runId);
+    if (attempts) attempts.push(e);
+    else runsForTest.set(e.runId, [e]);
+  }
+
+  const out: FailingTest[] = [];
+  for (const runsForTest of byTest.values()) {
+    let failCount = 0;
+    let lastFailTs = -1;
+    let latestRunId = '';
+    let latestTs = -1;
+    for (const [runId, group] of runsForTest) {
+      const ts = runStartedAt.get(runId) ?? -1;
+      if (ts > latestTs) {
+        latestTs = ts;
+        latestRunId = runId;
+      }
+      const attempts = group.slice().sort((a, b) => a.retry - b.retry);
+      if (testStatus(attempts) === 'failed') {
+        failCount++;
+        if (ts > lastFailTs) lastFailTs = ts;
+      }
+    }
+    if (failCount === 0) continue;
+
+    const attempts = runsForTest.get(latestRunId)!.slice().sort((a, b) => a.retry - b.retry);
+    const first = attempts[0]!;
+    const final = attempts[attempts.length - 1]!;
+    out.push({
+      testId: first.testId,
+      title: first.title,
+      titlePath: first.titlePath,
+      file: first.file,
+      status: 'failed',
+      durationMs: final.durationMs,
+      retries: final.retry,
+      line: final.line,
+      lastRunAt: new Date(latestTs).toISOString(),
+      failCount,
+      lastFailAt: new Date(lastFailTs).toISOString(),
+    });
+  }
+
+  out.sort(
+    (a, b) =>
+      b.lastFailAt.localeCompare(a.lastFailAt) ||
+      b.failCount - a.failCount ||
+      a.title.localeCompare(b.title),
+  );
+  return out;
+}
+
 // ---- Test detail (Phase 9b) ----
 
 export interface RunGitRow {
