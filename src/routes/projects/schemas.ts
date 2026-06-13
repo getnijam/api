@@ -47,6 +47,8 @@ export const ProjectStats = z
     /** Mean wall-clock run duration (seconds) over the last 15 finalized runs; null if none. */
     avgDurationSec: z.number().nullable(),
     lastRunAt: z.string().datetime(),
+    /** Branch of the most recent finalized run (not the project's default branch). */
+    branch: z.string().nullable(),
     ciProvider: z.string().nullable(),
   })
   .openapi('ProjectStats');
@@ -158,6 +160,7 @@ export function buildProjectRollup(recentRuns: Run[], totalRunCount: number): Pr
       testsCount: latest.statTotal ?? 0,
       avgDurationSec,
       lastRunAt: latest.startedAt.toISOString(),
+      branch: latest.branch,
       ciProvider: latest.ciProvider,
     },
     chartRuns: finalized.slice(0, 8).reverse().map(toRunBar),
