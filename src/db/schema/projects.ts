@@ -19,6 +19,10 @@ export const projects = pgTable(
     // icon + gradient mapping. Nullable — older projects fall back to initials.
     icon: text('icon'),
     color: text('color'),
+    // Which test framework reports into this project. Set once at creation and
+    // immutable thereafter (omitted from UpdateProjectBody). Nullable, no default:
+    // pre-existing projects stay null and are treated as 'playwright' everywhere.
+    testFramework: text('test_framework').$type<'playwright' | 'pytest' | 'vitest'>(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },

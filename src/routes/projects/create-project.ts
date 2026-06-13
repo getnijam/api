@@ -42,6 +42,7 @@ export function registerCreateProject(app: OpenAPIHono<AppEnv>): void {
         defaultBranch: body.defaultBranch,
         icon: body.icon,
         color: body.color,
+        testFramework: body.testFramework,
       })
       .returning();
 

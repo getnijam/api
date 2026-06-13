@@ -54,7 +54,7 @@ function countLine(o: RunOutcome): string {
 export function checkOutput(o: RunOutcome): CheckOutput {
   return {
     title: `${LABEL[o.status]} — ${countLine(o)}`,
-    summary: `${ICON[o.status]} **${o.projectName}** · ${countLine(o)} · ${fmtDuration(o.durationSec)}\n\n[View full results & traces on Nijam →](${o.runUrl})`,
+    summary: `${ICON[o.status]} **${o.projectName}** · ${countLine(o)} · ${fmtDuration(o.durationSec)}\n\n[View full results on Nijam →](${o.runUrl})`,
   };
 }
 
@@ -73,7 +73,7 @@ export function buildComment(o: RunOutcome): string {
     '',
     `**${LABEL[o.status]}** · ${countLine(o)}`,
     '',
-    `[View full results & traces →](${o.runUrl})`,
+    `[View full results →](${o.runUrl})`,
     '',
     `<sub>${meta}</sub>`,
   ].join('\n');

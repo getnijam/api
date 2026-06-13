@@ -1,9 +1,12 @@
 import { z } from '@hono/zod-openapi';
 import type { Project, Run } from '../../db/schema/index.js';
 
-/** Card-glyph keys. Stored as short keys; the frontend owns the visual mapping. */
-export const ICON_KEYS = ['dashboard', 'browser', 'support', 'finance', 'testing', 'education', 'travel', 'mobile', 'gaming', 'blockchain', 'design', 'database'] as const;
+/** Card-glyph keys. Stored as short keys; the frontend owns the visual mapping. The
+ *  last three are per-framework glyphs (selectable only for the matching framework). */
+export const ICON_KEYS = ['dashboard', 'browser', 'support', 'finance', 'testing', 'education', 'travel', 'mobile', 'gaming', 'blockchain', 'design', 'database', 'playwright', 'pytest', 'vitest'] as const;
 export const COLOR_KEYS = ['emerald', 'indigo', 'amber', 'sky', 'pink', 'teal', 'rose', 'violet', 'orange'] as const;
+/** Test framework a project reports from. Set at creation, immutable after. */
+export const TEST_FRAMEWORKS = ['playwright', 'pytest', 'vitest'] as const;
 
 export const CreateProjectBody = z
   .object({
@@ -13,6 +16,7 @@ export const CreateProjectBody = z
     defaultBranch: z.string().max(200).optional(),
     icon: z.enum(ICON_KEYS).optional(),
     color: z.enum(COLOR_KEYS).optional(),
+    testFramework: z.enum(TEST_FRAMEWORKS).optional(),
   })
   .openapi('CreateProjectBody');
 
@@ -72,6 +76,8 @@ export const ProjectSummary = z
     defaultBranch: z.string().nullable(),
     icon: z.string().nullable(),
     color: z.string().nullable(),
+    /** Which test framework reports here; null = legacy project, treat as 'playwright'. */
+    testFramework: z.enum(TEST_FRAMEWORKS).nullable(),
     createdAt: z.string().datetime(),
     /** Null until the project has at least one finalized run. */
     stats: ProjectStats.nullable(),
@@ -295,6 +301,7 @@ export function serializeProject(
     defaultBranch: p.defaultBranch,
     icon: p.icon,
     color: p.color,
+    testFramework: p.testFramework,
     createdAt: p.createdAt.toISOString(),
     stats: rollup.stats,
     chartRuns: rollup.chartRuns,
