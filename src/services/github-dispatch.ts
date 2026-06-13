@@ -118,6 +118,7 @@ export async function dispatchRunFinalized(input: {
       durationSec,
       runUrl: runWebUrl(orgId, run.project.id, run.id),
       projectName: run.project.name,
+      framework: run.project.testFramework,
       branch: run.branch,
       commitSha: run.commitSha,
     };

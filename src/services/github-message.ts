@@ -16,6 +16,8 @@ export interface RunOutcome {
   durationSec: number;
   runUrl: string;
   projectName: string;
+  /** Project's test framework; null = legacy project (treated as Playwright). */
+  framework: 'playwright' | 'pytest' | 'vitest' | null;
   branch: string | null;
   commitSha: string | null;
 }
@@ -29,6 +31,17 @@ const LABEL: Record<RunDisplayStatus, string> = {
   flaky: 'Passed with flakes',
   failed: 'Failed',
 };
+
+// GitHub Markdown can't render inline SVG, so the framework "icon" is an emoji that
+// matches each tool's mark (Playwright mask / Python / Vitest bolt).
+const FRAMEWORK_ICON: Record<'playwright' | 'pytest' | 'vitest', string> = {
+  playwright: '🎭',
+  pytest: '🐍',
+  vitest: '⚡️',
+};
+function frameworkIcon(framework: RunOutcome['framework']): string {
+  return FRAMEWORK_ICON[framework ?? 'playwright'];
+}
 
 /** Flaky still merges green — only a hard failure turns the check red. */
 export function conclusionFor(status: RunDisplayStatus): CheckConclusion {
@@ -54,7 +67,7 @@ function countLine(o: RunOutcome): string {
 export function checkOutput(o: RunOutcome): CheckOutput {
   return {
     title: `${LABEL[o.status]} — ${countLine(o)}`,
-    summary: `${ICON[o.status]} **${o.projectName}** · ${countLine(o)} · ${fmtDuration(o.durationSec)}\n\n[View full results on Nijam →](${o.runUrl})`,
+    summary: `${ICON[o.status]} ${frameworkIcon(o.framework)} **${o.projectName}** · ${countLine(o)} · ${fmtDuration(o.durationSec)}\n\n[View full results on Nijam →](${o.runUrl})`,
   };
 }
 
@@ -69,7 +82,7 @@ export function buildComment(o: RunOutcome): string {
     .join(' · ');
   return [
     COMMENT_MARKER,
-    `### ${ICON[o.status]} Nijam — ${o.projectName}`,
+    `### ${ICON[o.status]} Nijam — ${frameworkIcon(o.framework)} ${o.projectName}`,
     '',
     `**${LABEL[o.status]}** · ${countLine(o)}`,
     '',
