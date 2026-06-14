@@ -15,7 +15,7 @@ export interface PlanLimits {
 }
 
 export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
-  free: { creditsIncluded: 1_000, seats: 2, retentionDays: 7 },
+  free: { creditsIncluded: 1_000, seats: 3, retentionDays: 7 },
   pro: { creditsIncluded: 10_000, seats: Number.POSITIVE_INFINITY, retentionDays: 90 },
 };
 

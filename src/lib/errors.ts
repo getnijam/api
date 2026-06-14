@@ -178,7 +178,7 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   USAGE_LIMIT_REACHED:
     "You've reached the Free plan's monthly test limit. Upgrade to Pro to keep reporting.",
   SEAT_LIMIT_REACHED:
-    'The Free plan is limited to 2 members. Upgrade to Pro for unlimited members.',
+    'The Free plan is limited to 3 members. Upgrade to Pro for unlimited members.',
   ORG_LIMIT_REACHED: 'You can create up to 2 organizations per account.',
   BILLING_NOT_CONFIGURED: 'Billing is not available right now. Please try again later.',
   RATE_LIMITED: 'Too many attempts. Please try again in a few minutes.',
