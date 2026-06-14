@@ -7,8 +7,9 @@ import { orgs, runs, testExecutions } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
 import { keyAllowsProject } from '../../services/secret-keys.js';
-import { checkTestCap, addTestResults, billingEnforced } from '../../services/billing.js';
+import { checkTestCap, recordUsage, billingEnforced } from '../../services/billing.js';
 import { billingConfigured, ingestUsage } from '../../services/polar.js';
+import { creditUnitsFor, toCredits } from '../../lib/credits.js';
 import type { AppEnv } from '../../lib/types.js';
 import { CreateExecutionsBody, OkResponse } from './schemas.js';
 
@@ -81,8 +82,11 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
         .onConflictDoNothing()
         .returning({ id: testExecutions.id });
 
-      // Bill only newly-stored rows, so retried batches don't double-count.
-      await addTestResults(run.project.orgId, inserted.length);
+      // Bill only newly-stored rows, so retried batches don't double-count. Credits
+      // are framework-weighted: a Playwright test = 1 credit, a pytest/Vitest test =
+      // 0.01 credit (tracked internally as centicredits via creditUnitsFor).
+      const creditUnits = creditUnitsFor(run.project.testFramework, inserted.length);
+      await recordUsage(run.project.orgId, { tests: inserted.length, creditUnits });
 
       // Pro orgs: meter usage to Polar (overage billed in arrears). Free orgs
       // aren't Polar customers, so skip. Soft-fail inside `ingestUsage`. The
@@ -97,7 +101,7 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
           const externalId = createHash('sha256')
             .update(inserted.map((r) => r.id).sort().join(','))
             .digest('hex');
-          await ingestUsage(run.project.orgId, inserted.length, externalId);
+          await ingestUsage(run.project.orgId, toCredits(creditUnits), externalId);
         }
       }
     }

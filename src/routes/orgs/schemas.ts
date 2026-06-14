@@ -84,14 +84,16 @@ export const BillingResponse = z
     plan: z.string(), // 'free' | 'pro'
     status: z.string().nullable(), // Polar subscription status, or null on Free
     retentionDays: z.number().int(),
-    usage: z.object({ tests: z.number().int(), seats: z.number().int() }),
+    /** `credits` is the billable unit (1 credit = 1 Playwright test = 100 pytest/Vitest
+     *  tests); `tests` is the raw count, shown as secondary info. */
+    usage: z.object({ credits: z.number(), tests: z.number().int(), seats: z.number().int() }),
     /** `seats: null` means unlimited (Pro). */
-    limits: z.object({ tests: z.number().int(), seats: z.number().int().nullable() }),
+    limits: z.object({ credits: z.number().int(), seats: z.number().int().nullable() }),
     /** Estimated charge for the current period, in cents (0 on Free). Null for non-admins. */
     estimateCents: z.number().int().nullable(),
     /** When the current usage window rolls over (next anniversary of the org's creation day). */
     resetsAt: z.string().datetime(),
-    /** A Free org at/over its monthly test limit (drives the usage banner). */
+    /** A Free org at/over its monthly credit limit (drives the usage banner). */
     over: z.boolean(),
     /** Whether caps actually block ingestion right now (`BILLING_ENFORCED`). */
     enforced: z.boolean(),

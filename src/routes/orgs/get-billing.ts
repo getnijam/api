@@ -36,9 +36,9 @@ export function registerGetOrgBilling(app: OpenAPIHono<AppEnv>): void {
         plan: org.plan,
         status: org.billingStatus,
         retentionDays: limits.retentionDays,
-        usage: { tests: cap.used, seats: seats.members },
+        usage: { credits: cap.used, tests: cap.tests, seats: seats.members },
         limits: {
-          tests: limits.testsIncluded,
+          credits: limits.creditsIncluded,
           seats: Number.isFinite(limits.seats) ? limits.seats : null,
         },
         // Amounts are admin-only — members see usage but never the charge.

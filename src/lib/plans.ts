@@ -3,8 +3,11 @@
 export type Plan = 'free' | 'pro';
 
 export interface PlanLimits {
-  /** Test results per billing month: Free hard-caps here; Pro includes this from 0. */
-  testsIncluded: number;
+  /**
+   * Credits per billing month: Free hard-caps here; Pro includes this from 0.
+   * 1 credit = 1 Playwright test = 100 pytest/Vitest tests (see lib/credits.ts).
+   */
+  creditsIncluded: number;
   /** Max org members. */
   seats: number;
   /** Days of run/artifact history retained. */
@@ -12,16 +15,16 @@ export interface PlanLimits {
 }
 
 export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
-  free: { testsIncluded: 1_000, seats: 2, retentionDays: 7 },
-  pro: { testsIncluded: 10_000, seats: Number.POSITIVE_INFINITY, retentionDays: 90 },
+  free: { creditsIncluded: 1_000, seats: 2, retentionDays: 7 },
+  pro: { creditsIncluded: 10_000, seats: Number.POSITIVE_INFINITY, retentionDays: 90 },
 };
 
 /** Pro base subscription: $20/mo (fixed price), in cents. */
 export const PRO_BASE_CENTS = 2000;
 
 /**
- * Pro overage: early-bird $10 per 10,000 test results beyond the included 10,000
- * ($0.001/test, linear) — half the standard $0.002 metered rate. Base ($20) is unchanged.
+ * Pro overage: early-bird $10 per 10,000 credits beyond the included 10,000
+ * ($0.001/credit, linear) — half the standard $0.002 metered rate. Base ($20) unchanged.
  */
 export const PRO_OVERAGE = { block: 10_000, cents: 1000 } as const;
 
@@ -39,12 +42,12 @@ export function planLimits(plan: string): PlanLimits {
 
 /**
  * Estimated Pro charge for the period in cents: the $20 base plus **linear**
- * overage on usage beyond the included 10,000 ($0.001/test, early-bird rate).
+ * overage on credits beyond the included 10,000 ($0.001/credit, early-bird rate).
  * Matches Polar's per-unit metered price (Polar has no stepped/package pricing).
- * e.g. 10k → $20, 15k → $25, 35k → $45.
+ * e.g. 10k → $20, 15k → $25, 35k → $45 credits.
  */
-export function proChargeCents(tests: number): number {
-  const overageUnits = Math.max(0, tests - PLAN_LIMITS.pro.testsIncluded);
+export function proChargeCents(credits: number): number {
+  const overageUnits = Math.max(0, credits - PLAN_LIMITS.pro.creditsIncluded);
   const overageCents = Math.round((overageUnits * PRO_OVERAGE.cents) / PRO_OVERAGE.block);
   return PRO_BASE_CENTS + overageCents;
 }

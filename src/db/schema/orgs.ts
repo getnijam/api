@@ -92,7 +92,11 @@ export const orgUsagePeriods = pgTable(
     periodStart: timestamp('period_start').notNull(),
     periodEnd: timestamp('period_end').notNull(),
     // Count of test_executions rows ingested this period (retries/shards included).
+    // Informational ("N tests reported"); billing/caps run off credit_units.
     testResults: integer('test_results').notNull().default(0),
+    // Billable usage in *centicredits* (1 credit = 100): a Playwright test = 100,
+    // a pytest/Vitest test = 1. Integer so the cap + overage math stays exact.
+    creditUnits: integer('credit_units').notNull().default(0),
     syncedToPolar: boolean('synced_to_polar').notNull().default(false),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),

@@ -3,6 +3,7 @@ import { db } from '../db/client.js';
 import { orgs, orgMembers, orgInvitations, orgUsagePeriods } from '../db/schema/index.js';
 import type { OrgUsagePeriod } from '../db/schema/index.js';
 import { planLimits } from '../lib/plans.js';
+import { CENTICREDITS_PER_CREDIT, toCredits } from '../lib/credits.js';
 
 /**
  * Whether plan caps actually *block* (the 402s). Off by default so this code is
@@ -92,15 +93,19 @@ export async function getUsagePeriod(orgId: string): Promise<OrgUsagePeriod> {
 
 export interface TestCap {
   plan: string;
+  /** Credits used this period (centicredits ÷ 100; may be fractional for pytest/Vitest). */
   used: number;
+  /** Plan's included credits. */
   limit: number;
-  /** A Free org that's at/over its monthly test limit — ingestion should pause. */
+  /** Raw test count this period (informational; not the billable unit). */
+  tests: number;
+  /** A Free org that's at/over its monthly credit limit — ingestion should pause. */
   over: boolean;
   /** When the current usage window rolls over (the next anniversary boundary). */
   resetsAt: Date;
 }
 
-/** This period's test usage + whether a Free org has hit its cap. */
+/** This period's credit usage + whether a Free org has hit its cap. */
 export async function checkTestCap(orgId: string): Promise<TestCap> {
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
@@ -108,26 +113,39 @@ export async function checkTestCap(orgId: string): Promise<TestCap> {
   });
   const plan = org?.plan ?? 'free';
   const period = await getUsagePeriod(orgId);
-  const limit = planLimits(plan).testsIncluded;
+  const limit = planLimits(plan).creditsIncluded;
+  // Cap math runs in centicredits (integer-exact); compare against the limit scaled up.
+  const limitUnits = limit * CENTICREDITS_PER_CREDIT;
   // Same window as getUsagePeriod (Pro → Polar billing period, else anniversary).
   // `over` is Free-only: Pro is intentionally uncapped (overage flows to Polar).
   const { end } = currentWindow(org);
   return {
     plan,
-    used: period.testResults,
+    used: toCredits(period.creditUnits),
     limit,
-    over: plan === 'free' && period.testResults >= limit,
+    tests: period.testResults,
+    over: plan === 'free' && period.creditUnits >= limitUnits,
     resetsAt: end,
   };
 }
 
-/** Atomically add `n` test results to the org's current period (creating it if needed). */
-export async function addTestResults(orgId: string, n: number): Promise<void> {
-  if (n <= 0) return;
+/**
+ * Atomically add a batch's usage to the org's current period (creating it if needed):
+ * the raw test count (`tests`) and the billable `creditUnits` (centicredits).
+ */
+export async function recordUsage(
+  orgId: string,
+  usage: { tests: number; creditUnits: number },
+): Promise<void> {
+  if (usage.tests <= 0 && usage.creditUnits <= 0) return;
   const period = await getUsagePeriod(orgId); // get-or-create the current cycle's row
   await db
     .update(orgUsagePeriods)
-    .set({ testResults: sql`${orgUsagePeriods.testResults} + ${n}`, updatedAt: new Date() })
+    .set({
+      testResults: sql`${orgUsagePeriods.testResults} + ${usage.tests}`,
+      creditUnits: sql`${orgUsagePeriods.creditUnits} + ${usage.creditUnits}`,
+      updatedAt: new Date(),
+    })
     .where(eq(orgUsagePeriods.id, period.id));
 }
 

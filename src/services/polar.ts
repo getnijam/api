@@ -53,15 +53,21 @@ export async function createPortalUrl(orgId: string): Promise<string> {
 
 /**
  * Push a usage event to Polar's meter for a Pro org — one event per ingest batch,
- * summed by the `test_result` meter via `metadata.units`. **Soft-fails** (never
- * breaks ingest; the local counter still records). The deterministic `externalId`
- * lets Polar dedupe a retried/redelivered push. Caller gates on `billingConfigured()`.
+ * summed by the `test_credits` meter via `metadata.credits`. `credits` is
+ * framework-weighted (1 per Playwright test, 0.01 per pytest/Vitest test), so it
+ * can be fractional; Polar's meter sums it and prices it at $0.001/credit.
+ * **Soft-fails** (never breaks ingest; the local counter still records). The
+ * deterministic `externalId` lets Polar dedupe a retried/redelivered push. Caller
+ * gates on `billingConfigured()`.
+ *
+ * NOTE: the Polar product must meter the `test_credits` event (summing `credits`)
+ * at $0.001/credit — this replaced the old `test_result`/`units` meter.
  */
-export async function ingestUsage(orgId: string, units: number, externalId: string): Promise<void> {
-  if (units <= 0) return;
+export async function ingestUsage(orgId: string, credits: number, externalId: string): Promise<void> {
+  if (credits <= 0) return;
   try {
     await getPolar().events.ingest({
-      events: [{ name: 'test_result', externalCustomerId: orgId, externalId, metadata: { units } }],
+      events: [{ name: 'test_credits', externalCustomerId: orgId, externalId, metadata: { credits } }],
     });
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
