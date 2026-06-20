@@ -1,7 +1,9 @@
-// Sentry initialization — loaded FIRST (before any instrumented module) via the
+// Error-monitoring init — loaded FIRST (before any instrumented module) via the
 // `node --import ./dist/lib/instrument.js` start flag, so HTTP/DB auto-instrumentation
-// hooks. load-env runs first so SENTRY_DSN is populated. No DSN → no init (a true
-// no-op; local dev and any deploy without the env var are unaffected).
+// hooks. Events go to **Better Stack**, which ingests via the Sentry SDK. The DSN comes
+// from SENTRY_DSN (the API's own Better Stack source — set it on Railway for prod; in
+// `.env` for local). Unset → no init, no events. `dev` (`tsx watch`) never loads this
+// file (no `--import`), so local development is always a true no-op regardless.
 import './load-env.js';
 import * as Sentry from '@sentry/node';
 
