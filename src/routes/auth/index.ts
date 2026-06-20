@@ -15,6 +15,15 @@ import { registerUpdateMe } from './update-me.js';
 import { registerUploadMyAvatar } from './upload-avatar.js';
 import { registerDeleteMyAvatar } from './delete-avatar.js';
 import { registerGetUserAvatar } from './get-avatar.js';
+import { registerSetupMyTotp } from './totp-setup.js';
+import { registerEnableMyTotp } from './totp-enable.js';
+import { registerDisableMyTotp } from './totp-disable.js';
+import { registerRegenerateMyBackupCodes } from './totp-backup-codes.js';
+import { registerLogin2fa } from './login-2fa.js';
+import { registerGetMyDeletability } from './deletability.js';
+import { registerDeleteMe } from './delete-me.js';
+import { registerListMyOrganizations } from './my-organizations.js';
+import { registerMyInvitations } from './my-invitations.js';
 
 /** Register every auth route on the app. */
 export function registerAuthRoutes(app: OpenAPIHono<AppEnv>): void {
@@ -33,4 +42,13 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>): void {
   registerUploadMyAvatar(app);
   registerDeleteMyAvatar(app);
   registerGetUserAvatar(app);
+  registerSetupMyTotp(app);
+  registerEnableMyTotp(app);
+  registerDisableMyTotp(app);
+  registerRegenerateMyBackupCodes(app);
+  registerLogin2fa(app);
+  registerGetMyDeletability(app);
+  registerDeleteMe(app);
+  registerListMyOrganizations(app);
+  registerMyInvitations(app);
 }

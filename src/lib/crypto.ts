@@ -11,15 +11,17 @@ export function hashToken(raw: string): string {
 }
 
 // Reversible secret storage (AES-256-GCM) — for secrets we must use later, not
-// just compare (e.g. the Slack bot token). Hashes are one-way and unsuitable here.
-// The key comes from SLACK_TOKEN_ENCRYPTION_KEY (32 bytes, base64). Read lazily so
-// importing this module has no env side effects and the server boots without it.
+// just compare (e.g. the Slack bot token, a user's TOTP shared secret). Hashes are
+// one-way and unsuitable here. The key comes from SECRET_ENCRYPTION_KEY (preferred) or
+// the legacy SLACK_TOKEN_ENCRYPTION_KEY (32 bytes, base64) — both decode to the same
+// key, so existing Slack blobs keep working. Read lazily so importing this module has
+// no env side effects and the server boots without it.
 function encryptionKey(): Buffer {
-  const raw = process.env.SLACK_TOKEN_ENCRYPTION_KEY;
-  if (!raw) throw new Error('SLACK_TOKEN_ENCRYPTION_KEY is not set');
+  const raw = process.env.SECRET_ENCRYPTION_KEY ?? process.env.SLACK_TOKEN_ENCRYPTION_KEY;
+  if (!raw) throw new Error('SECRET_ENCRYPTION_KEY (or SLACK_TOKEN_ENCRYPTION_KEY) is not set');
   const key = Buffer.from(raw, 'base64');
   if (key.length !== 32) {
-    throw new Error('SLACK_TOKEN_ENCRYPTION_KEY must decode to 32 bytes (base64 of a 256-bit key)');
+    throw new Error('SECRET_ENCRYPTION_KEY must decode to 32 bytes (base64 of a 256-bit key)');
   }
   return key;
 }

@@ -11,6 +11,7 @@ import { registerGetOrgLogo } from './get-logo.js';
 import { registerListOrgMembers } from './list-members.js';
 import { registerRemoveOrgMember } from './remove-member.js';
 import { registerChangeOrgMemberRole } from './change-member-role.js';
+import { registerLeaveOrg } from './leave-org.js';
 import { registerListOrgInvitations } from './list-invitations.js';
 import { registerCreateOrgInvitation } from './create-invitation.js';
 import { registerRevokeOrgInvitation } from './revoke-invitation.js';
@@ -32,6 +33,7 @@ export function registerOrgRoutes(app: OpenAPIHono<AppEnv>): void {
   registerListOrgMembers(app);
   registerRemoveOrgMember(app);
   registerChangeOrgMemberRole(app);
+  registerLeaveOrg(app);
   registerListOrgInvitations(app);
   registerCreateOrgInvitation(app);
   registerRevokeOrgInvitation(app);

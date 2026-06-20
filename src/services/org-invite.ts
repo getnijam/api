@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { orgs, orgMembers, orgInvitations, users } from '../db/schema/index.js';
 import type { OrgInvitation, User } from '../db/schema/index.js';
@@ -200,12 +200,36 @@ export async function acceptInvite(
   rawToken: string,
   user: User,
 ): Promise<{ orgId: string; orgName: string }> {
-  const tokenHash = hashToken(rawToken);
   const inv = await db.query.orgInvitations.findFirst({
-    where: eq(orgInvitations.tokenHash, tokenHash),
+    where: eq(orgInvitations.tokenHash, hashToken(rawToken)),
     with: { org: true },
   });
   if (!inv) throw new HttpError(404, 'INVITE_NOT_FOUND');
+  return finalizeAccept(inv, user);
+}
+
+/**
+ * Accept an invitation by its id — for in-app acceptance (the user found the invite on
+ * their /orgs or profile page, not via the emailed token). Same email-match + expiry +
+ * seat checks as the token flow.
+ */
+export async function acceptInviteById(
+  invitationId: string,
+  user: User,
+): Promise<{ orgId: string; orgName: string }> {
+  const inv = await db.query.orgInvitations.findFirst({
+    where: eq(orgInvitations.id, invitationId),
+    with: { org: true },
+  });
+  if (!inv) throw new HttpError(404, 'INVITE_NOT_FOUND');
+  return finalizeAccept(inv, user);
+}
+
+/** Shared accept logic for both the token and the id flows. `inv` includes its `org`. */
+async function finalizeAccept(
+  inv: OrgInvitation & { org: { id: string; name: string } },
+  user: User,
+): Promise<{ orgId: string; orgName: string }> {
   if (!inv.acceptedAt && inv.expiresAt < new Date()) throw new HttpError(400, 'INVITE_EXPIRED');
   if (user.email.toLowerCase() !== inv.email.toLowerCase()) {
     throw new HttpError(403, 'INVITE_EMAIL_MISMATCH');
@@ -239,4 +263,46 @@ export async function acceptInvite(
   });
 
   return { orgId: inv.orgId, orgName: inv.org.name };
+}
+
+export type PendingInvitation = {
+  id: string;
+  orgId: string;
+  orgName: string;
+  role: OrgRole;
+  invitedByName: string | null;
+  expiresAt: string;
+};
+
+/** Pending (unaccepted, unexpired) invitations addressed to this email, newest first. */
+export async function listUserPendingInvitations(email: string): Promise<PendingInvitation[]> {
+  const rows = await db
+    .select({
+      id: orgInvitations.id,
+      orgId: orgInvitations.orgId,
+      orgName: orgs.name,
+      role: orgInvitations.role,
+      invitedByName: users.name,
+      expiresAt: orgInvitations.expiresAt,
+    })
+    .from(orgInvitations)
+    .innerJoin(orgs, eq(orgs.id, orgInvitations.orgId))
+    .leftJoin(users, eq(users.id, orgInvitations.invitedByUserId))
+    .where(
+      and(
+        sql`lower(${orgInvitations.email}) = ${email.toLowerCase()}`,
+        isNull(orgInvitations.acceptedAt),
+        gt(orgInvitations.expiresAt, new Date()),
+      ),
+    )
+    .orderBy(desc(orgInvitations.createdAt));
+
+  return rows.map((r) => ({
+    id: r.id,
+    orgId: r.orgId,
+    orgName: r.orgName,
+    role: r.role,
+    invitedByName: r.invitedByName,
+    expiresAt: r.expiresAt.toISOString(),
+  }));
 }

@@ -1,4 +1,4 @@
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { orgs, orgMembers, projects } from '../db/schema/index.js';
 import type { Org, OrgMember, Project } from '../db/schema/index.js';
@@ -57,6 +57,59 @@ export async function listUserOrgs(userId: string): Promise<Array<{ org: Org; ro
     .where(eq(orgMembers.userId, userId))
     .orderBy(desc(orgs.createdAt));
   return rows.map((r) => ({ org: r.org, role: r.role }));
+}
+
+export type UserOrgMembership = {
+  id: string;
+  name: string;
+  role: OrgRole;
+  memberCount: number;
+  /** True when the user is the only admin — they must transfer/delete before leaving. */
+  isSoleAdmin: boolean;
+};
+
+/** The user's org memberships with per-org member count + sole-admin status (newest first). */
+export async function listUserOrgMemberships(userId: string): Promise<UserOrgMembership[]> {
+  const memberships = await db
+    .select({ orgId: orgMembers.orgId, role: orgMembers.role, name: orgs.name, createdAt: orgs.createdAt })
+    .from(orgMembers)
+    .innerJoin(orgs, eq(orgs.id, orgMembers.orgId))
+    .where(eq(orgMembers.userId, userId))
+    .orderBy(desc(orgs.createdAt));
+
+  const result: UserOrgMembership[] = [];
+  for (const m of memberships) {
+    const [counts] = await db
+      .select({
+        total: count(),
+        admins: count(sql`case when ${orgMembers.role} = 'admin' then 1 end`),
+      })
+      .from(orgMembers)
+      .where(eq(orgMembers.orgId, m.orgId));
+    const memberCount = Number(counts?.total ?? 0);
+    const adminCount = Number(counts?.admins ?? 0);
+    result.push({
+      id: m.orgId,
+      name: m.name,
+      role: m.role,
+      memberCount,
+      isSoleAdmin: m.role === 'admin' && adminCount <= 1,
+    });
+  }
+  return result;
+}
+
+/**
+ * The caller leaves an org (removes their own membership). Blocked with LAST_ADMIN if
+ * they're the only admin — they must promote another admin or delete the org first.
+ */
+export async function leaveOrg(orgId: string, userId: string): Promise<void> {
+  const membership = await getMembership(userId, orgId);
+  if (!membership) throw new HttpError(404, 'ORG_NOT_FOUND');
+  if (membership.role === 'admin' && (await countAdmins(orgId)) <= 1) {
+    throw new HttpError(400, 'LAST_ADMIN');
+  }
+  await db.delete(orgMembers).where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId)));
 }
 
 /** Number of projects in an org — gates org deletion (must be empty first). */

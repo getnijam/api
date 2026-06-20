@@ -183,6 +183,13 @@
       "when": 1781412141997,
       "tag": "0025_add_usage_credit_units",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1781940806916,
+      "tag": "0026_two_factor",
+      "breakpoints": true
     }
   ]
 }

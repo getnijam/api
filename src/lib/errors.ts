@@ -29,6 +29,16 @@ export const ErrorCodes = {
   LAST_LOGIN_METHOD: 'LAST_LOGIN_METHOD',
   OAUTH_ACCOUNT_IN_USE: 'OAUTH_ACCOUNT_IN_USE',
 
+  // Auth – two-factor (TOTP)
+  TOTP_ALREADY_ENABLED: 'TOTP_ALREADY_ENABLED',
+  TOTP_NOT_SETUP: 'TOTP_NOT_SETUP',
+  TOTP_NOT_ENABLED: 'TOTP_NOT_ENABLED',
+  INVALID_TOTP_CODE: 'INVALID_TOTP_CODE',
+  TWO_FACTOR_CHALLENGE_INVALID: 'TWO_FACTOR_CHALLENGE_INVALID',
+
+  // Auth – account deletion
+  SOLE_ORG_ADMIN: 'SOLE_ORG_ADMIN',
+
   // Session
   UNAUTHORIZED: 'UNAUTHORIZED',
   SESSION_EXPIRED: 'SESSION_EXPIRED',
@@ -126,6 +136,13 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   LAST_LOGIN_METHOD:
     "This is your only way to sign in — set a password or link another provider before removing it.",
   OAUTH_ACCOUNT_IN_USE: 'That account is already linked to a different Nijam user.',
+  TOTP_ALREADY_ENABLED: 'Two-factor authentication is already enabled on your account.',
+  TOTP_NOT_SETUP: 'Start two-factor setup before confirming a code.',
+  TOTP_NOT_ENABLED: 'Two-factor authentication is not enabled on your account.',
+  INVALID_TOTP_CODE: "That code isn't valid. Check your authenticator app and try again.",
+  TWO_FACTOR_CHALLENGE_INVALID: 'This sign-in attempt has expired. Please sign in again.',
+  SOLE_ORG_ADMIN:
+    "You're the only admin of an organization with other members. Make someone else an admin (or delete the organization) before deleting your account.",
   UNAUTHORIZED: 'Please sign in to continue.',
   SESSION_EXPIRED: 'Your session has expired. Please sign in again.',
   FORBIDDEN: "You don't have permission to do this. Ask an organization admin.",

@@ -8,8 +8,9 @@ import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { publicUser } from '../../lib/user.js';
 import { createSession } from '../../services/session.js';
 import { issueVerificationToken } from '../../services/verification.js';
+import { createTwoFactorChallenge } from '../../services/two-factor.js';
 import type { AppEnv } from '../../lib/types.js';
-import { LoginBody, UserResponse } from './schemas.js';
+import { LoginBody, LoginResult } from './schemas.js';
 
 // Computed once at startup. Equalizes verify timing when the email doesn't exist
 // so attackers can't probe account existence via response latency.
@@ -23,7 +24,7 @@ const loginRoute = createRoute({
   summary: 'Sign in with email and password',
   request: { body: { content: { 'application/json': { schema: LoginBody } } } },
   responses: {
-    200: { content: { 'application/json': { schema: UserResponse } }, description: 'OK' },
+    200: { content: { 'application/json': { schema: LoginResult } }, description: 'Signed in, or a 2FA challenge to complete' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Invalid credentials or unverified email' },
   },
 });
@@ -51,6 +52,13 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
     if (!user.emailVerifiedAt) {
       await issueVerificationToken(user.id, user.email);
       return c.json(apiError('EMAIL_NOT_VERIFIED'), 401);
+    }
+
+    // Password is correct, but 2FA is on: hold the session and hand back a short-lived
+    // challenge. The client completes sign-in via POST /v1/auth/login/2fa.
+    if (user.totpEnabledAt) {
+      const challengeToken = await createTwoFactorChallenge(user.id);
+      return c.json({ twoFactorRequired: true as const, challengeToken }, 200);
     }
 
     await createSession(c, user.id);

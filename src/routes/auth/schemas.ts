@@ -10,6 +10,8 @@ export const UserPublic = z
     avatarUpdatedAt: z.string().datetime().nullable(),
     /** Whether the account has a password set (false for OAuth-only accounts). */
     hasPassword: z.boolean(),
+    /** Whether TOTP two-factor authentication is enabled. */
+    twoFactorEnabled: z.boolean(),
     createdAt: z.string().datetime(),
   })
   .openapi('UserPublic');
@@ -93,3 +95,109 @@ export const UserResponse = z.object({ user: UserPublic }).openapi('UserResponse
 export const SignupResponse = z.object({ user: UserMinimal }).openapi('SignupResponse');
 export const VerifiedResponse = z.object({ verified: z.literal(true) }).openapi('VerifiedResponse');
 export const ResetResponse = z.object({ reset: z.literal(true) }).openapi('ResetResponse');
+
+// ── Two-factor authentication (TOTP) ─────────────────────────────────────────────
+
+/** Returned by setup: the QR `otpauth://` URI plus the base32 secret for manual entry. */
+export const TotpSetupResponse = z
+  .object({ otpauthUri: z.string(), secret: z.string() })
+  .openapi('TotpSetupResponse');
+
+/** Confirm setup (enable) or step-2 of login: a 6–8 digit TOTP code. */
+export const TotpCodeBody = z
+  .object({ code: z.string().min(6).max(10) })
+  .openapi('TotpCodeBody');
+
+/** The freshly generated one-time recovery codes — shown to the user exactly once. */
+export const BackupCodesResponse = z
+  .object({ backupCodes: z.array(z.string()) })
+  .openapi('BackupCodesResponse');
+
+/** Re-auth for sensitive 2FA changes (disable / regenerate): a password OR a live code. */
+export const TotpReauthBody = z
+  .object({
+    password: z.string().min(1).max(128).optional(),
+    code: z.string().min(6).max(10).optional(),
+  })
+  .openapi('TotpReauthBody');
+
+/** Login step-2 body: the challenge token from step-1 plus a TOTP or backup code. */
+export const Login2faBody = z
+  .object({ challengeToken: z.string().min(1), code: z.string().min(1).max(20) })
+  .openapi('Login2faBody');
+
+/** Login step-1 returns this instead of a session when the account has 2FA enabled. */
+export const TwoFactorChallengeResponse = z
+  .object({ twoFactorRequired: z.literal(true), challengeToken: z.string() })
+  .openapi('TwoFactorChallengeResponse');
+
+/** Login step-1 result: a signed-in user, OR a 2FA challenge to complete. */
+export const LoginResult = z
+  .union([UserResponse, TwoFactorChallengeResponse])
+  .openapi('LoginResult');
+
+// ── Account deletion ─────────────────────────────────────────────────────────────
+
+const DeletionBlockingOrg = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  memberCount: z.number().int(),
+  projectCount: z.number().int(),
+});
+
+const DeletionDeletableOrg = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  projectCount: z.number().int(),
+});
+
+/** Preview of what deleting the account would do — drives the Danger section UI. */
+export const DeletabilityResponse = z
+  .object({
+    canDelete: z.boolean(),
+    blockingOrgs: z.array(DeletionBlockingOrg),
+    orgsToDelete: z.array(DeletionDeletableOrg),
+  })
+  .openapi('DeletabilityResponse');
+
+/** Delete the account. `password` is required only when the account has one. */
+export const DeleteMeBody = z
+  .object({ password: z.string().min(1).max(128).optional() })
+  .openapi('DeleteMeBody');
+
+// ── Organizations (the current user's memberships) ───────────────────────────────
+
+const MyOrgMembership = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  role: z.enum(['admin', 'member']),
+  memberCount: z.number().int(),
+  /** True when the user is the org's only admin — they can't leave until they transfer/delete it. */
+  isSoleAdmin: z.boolean(),
+});
+
+/** The orgs the current user belongs to, with leave-eligibility info. */
+export const MyOrganizationsResponse = z
+  .object({ organizations: z.array(MyOrgMembership) })
+  .openapi('MyOrganizationsResponse');
+
+// ── Pending invitations addressed to the current user ────────────────────────────
+
+const MyInvitation = z.object({
+  id: z.string().uuid(),
+  orgId: z.string().uuid(),
+  orgName: z.string(),
+  role: z.enum(['admin', 'member']),
+  invitedByName: z.string().nullable(),
+  expiresAt: z.string().datetime(),
+});
+
+/** Pending org invitations addressed to the current user's email. */
+export const MyInvitationsResponse = z
+  .object({ invitations: z.array(MyInvitation) })
+  .openapi('MyInvitationsResponse');
+
+/** Result of accepting an invitation: the org the user just joined. */
+export const AcceptMyInvitationResponse = z
+  .object({ orgId: z.string().uuid(), orgName: z.string() })
+  .openapi('AcceptMyInvitationResponse');

@@ -14,6 +14,10 @@ export const users = pgTable('users', {
   avatarObjectKey: text('avatar_object_key'),
   avatarContentType: text('avatar_content_type'),
   avatarUpdatedAt: timestamp('avatar_updated_at'),
+  // Set when the user finishes TOTP 2FA setup; null = 2FA off. Drives the login
+  // challenge and the public `twoFactorEnabled` flag. The secret + backup codes live
+  // in their own tables below (never serialized alongside the user).
+  totpEnabledAt: timestamp('totp_enabled_at'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
@@ -78,13 +82,73 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
 
+// The TOTP shared secret for a user's authenticator app. One row per user; created on
+// setup (confirmedAt null = pending, not yet enabled), set when the first code verifies.
+// `secret` is the base32 secret stored AES-256-GCM-encrypted (lib/crypto encryptSecret).
+export const userTotpSecrets = pgTable('user_totp_secrets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  secret: text('secret').notNull(),
+  confirmedAt: timestamp('confirmed_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+// One-time recovery codes shown once at 2FA enablement. We store only the sha256 hash;
+// `usedAt` is stamped when a code is consumed (each code works exactly once).
+export const userTotpBackupCodes = pgTable(
+  'user_totp_backup_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    codeHash: text('code_hash').notNull(),
+    usedAt: timestamp('used_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({ userIdx: index().on(t.userId) }),
+);
+
+// The interim "password OK, awaiting 2FA code" state for login. Like a session, the raw
+// token lives only in the response body; we persist its sha256 hash. Short-lived.
+export const twoFactorChallenges = pgTable(
+  'two_factor_challenges',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: timestamp('expires_at').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({ tokenIdx: index().on(t.tokenHash) }),
+);
+
 // Relations — required so `db.query.sessions.findFirst({ with: { user: true } })` works.
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ many, one }) => ({
   sessions: many(sessions),
   emailVerificationTokens: many(emailVerificationTokens),
   passwordResetTokens: many(passwordResetTokens),
   oauthAccounts: many(oauthAccounts),
   projects: many(projects),
+  totpSecret: one(userTotpSecrets),
+  totpBackupCodes: many(userTotpBackupCodes),
+}));
+
+export const userTotpSecretsRelations = relations(userTotpSecrets, ({ one }) => ({
+  user: one(users, { fields: [userTotpSecrets.userId], references: [users.id] }),
+}));
+
+export const userTotpBackupCodesRelations = relations(userTotpBackupCodes, ({ one }) => ({
+  user: one(users, { fields: [userTotpBackupCodes.userId], references: [users.id] }),
+}));
+
+export const twoFactorChallengesRelations = relations(twoFactorChallenges, ({ one }) => ({
+  user: one(users, { fields: [twoFactorChallenges.userId], references: [users.id] }),
 }));
 
 export const oauthAccountsRelations = relations(oauthAccounts, ({ one }) => ({
@@ -106,3 +170,5 @@ export const passwordResetTokensRelations = relations(passwordResetTokens, ({ on
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type OAuthAccount = typeof oauthAccounts.$inferSelect;
+export type UserTotpSecret = typeof userTotpSecrets.$inferSelect;
+export type TwoFactorChallenge = typeof twoFactorChallenges.$inferSelect;
