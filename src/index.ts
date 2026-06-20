@@ -23,6 +23,7 @@ import { registerRunRoutes } from './routes/runs/index.js';
 import { registerSecretKeyRoutes } from './routes/secret-keys/index.js';
 import { registerBillingRoutes } from './routes/billing/index.js';
 import { registerIntegrationRoutes } from './routes/integrations/index.js';
+import { registerStatusRoutes } from './routes/status/index.js';
 import { startStaleRunReaper } from './services/run-reaper.js';
 
 const app = new OpenAPIHono<AppEnv>({
@@ -58,6 +59,9 @@ app.use('/v1/auth/forgot-password', forgotPasswordLimit);
 app.use('/v1/orgs/:orgId/integrations/slack/test', slackTestLimit);
 
 app.get('/health', (c) => c.json({ status: 'ok' }));
+
+// Deep service checks for the Better Stack status page (token-gated; see routes/status).
+registerStatusRoutes(app);
 
 registerAuthRoutes(app);
 registerOrgRoutes(app);
