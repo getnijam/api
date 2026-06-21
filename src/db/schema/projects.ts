@@ -13,8 +13,6 @@ export const projects = pgTable(
       .references(() => orgs.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     description: text('description'),
-    repositoryUrl: text('repository_url'),
-    defaultBranch: text('default_branch'),
     // Card glyph: short keys (e.g. 'layers' / 'emerald'); the frontend owns the
     // icon + gradient mapping. Nullable — older projects fall back to initials.
     icon: text('icon'),

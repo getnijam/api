@@ -46,8 +46,6 @@ export function registerUpdateProject(app: OpenAPIHono<AppEnv>): void {
       .set({
         name: body.name.trim(),
         description: blankToNull(body.description),
-        repositoryUrl: blankToNull(body.repositoryUrl),
-        defaultBranch: blankToNull(body.defaultBranch),
         icon: body.icon ?? null,
         color: body.color ?? null,
         updatedAt: new Date(),

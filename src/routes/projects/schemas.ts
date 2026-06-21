@@ -12,8 +12,6 @@ export const CreateProjectBody = z
   .object({
     name: z.string().min(1).max(80),
     description: z.string().max(500).optional(),
-    repositoryUrl: z.string().max(500).optional(),
-    defaultBranch: z.string().max(200).optional(),
     icon: z.enum(ICON_KEYS).optional(),
     color: z.enum(COLOR_KEYS).optional(),
     testFramework: z.enum(TEST_FRAMEWORKS).optional(),
@@ -24,8 +22,6 @@ export const UpdateProjectBody = z
   .object({
     name: z.string().min(1).max(80),
     description: z.string().max(500).optional(),
-    repositoryUrl: z.string().max(500).optional(),
-    defaultBranch: z.string().max(200).optional(),
     icon: z.enum(ICON_KEYS).optional(),
     color: z.enum(COLOR_KEYS).optional(),
   })
@@ -50,6 +46,10 @@ export const ProjectStats = z
     /** Branch of the most recent finalized run (not the project's default branch). */
     branch: z.string().nullable(),
     ciProvider: z.string().nullable(),
+    /** Repo slug + CI run URL of the most recent finalized run — lets the client
+     *  link the branch out to the provider (github/gitlab) via gitBranchUrl. */
+    repository: z.string().nullable(),
+    ciRunUrl: z.string().nullable(),
   })
   .openapi('ProjectStats');
 
@@ -74,8 +74,6 @@ export const ProjectSummary = z
     id: z.string().uuid(),
     name: z.string(),
     description: z.string().nullable(),
-    repositoryUrl: z.string().nullable(),
-    defaultBranch: z.string().nullable(),
     icon: z.string().nullable(),
     color: z.string().nullable(),
     /** Which test framework reports here; null = legacy project, treat as 'playwright'. */
@@ -162,6 +160,8 @@ export function buildProjectRollup(recentRuns: Run[], totalRunCount: number): Pr
       lastRunAt: latest.startedAt.toISOString(),
       branch: latest.branch,
       ciProvider: latest.ciProvider,
+      repository: latest.repository,
+      ciRunUrl: latest.ciRunUrl,
     },
     chartRuns: finalized.slice(0, 8).reverse().map(toRunBar),
   };
@@ -300,8 +300,6 @@ export function serializeProject(
     id: p.id,
     name: p.name,
     description: p.description,
-    repositoryUrl: p.repositoryUrl,
-    defaultBranch: p.defaultBranch,
     icon: p.icon,
     color: p.color,
     testFramework: p.testFramework,

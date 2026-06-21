@@ -19,8 +19,6 @@ const AccessibleProject = z
     id: z.string().uuid(),
     name: z.string(),
     description: z.string().nullable(),
-    repositoryUrl: z.string().nullable(),
-    defaultBranch: z.string().nullable(),
     createdAt: z.string(),
   })
   .openapi('AccessibleProject');
@@ -53,8 +51,6 @@ function serializeAccessible(p: Project): z.infer<typeof AccessibleProject> {
     id: p.id,
     name: p.name,
     description: p.description,
-    repositoryUrl: p.repositoryUrl,
-    defaultBranch: p.defaultBranch,
     createdAt: p.createdAt.toISOString(),
   };
 }
