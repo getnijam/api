@@ -1,6 +1,10 @@
 import { z } from '@hono/zod-openapi';
 import type { OrgInvitation } from '../../db/schema/index.js';
-import type { MemberRow, InvitePreview, InviteStatus } from '../../services/org-invite.js';
+import type {
+  MemberRow,
+  InvitePreview,
+  InviteStatus,
+} from '../../services/org-invite.js';
 
 export const MemberSummary = z
   .object({
@@ -22,9 +26,10 @@ export const InvitationSummary = z
   .object({
     id: z.string().uuid(),
     email: z.string(),
+    role: z.enum(['admin', 'member']),
     invitedAt: z.string().datetime(),
     expiresAt: z.string().datetime(),
-    status: z.enum(['pending', 'expired']),
+    status: z.enum(['pending', 'expired', 'rejected']),
   })
   .openapi('InvitationSummary');
 
@@ -44,7 +49,7 @@ export const InvitePreviewResponse = z
     orgId: z.string().uuid(),
     orgName: z.string(),
     email: z.string(),
-    status: z.enum(['pending', 'expired', 'accepted']),
+    status: z.enum(['pending', 'expired', 'accepted', 'rejected']),
   })
   .openapi('InvitePreviewResponse');
 
@@ -70,18 +75,37 @@ export function serializeMember(m: MemberRow): z.infer<typeof MemberSummary> {
   };
 }
 
-export function serializeInvitation(inv: OrgInvitation): z.infer<typeof InvitationSummary> {
-  // listInvites only returns un-accepted rows, so status is pending|expired.
-  const status: 'pending' | 'expired' = inv.expiresAt < new Date() ? 'expired' : 'pending';
+function invitationStatus(
+  inv: OrgInvitation,
+): 'pending' | 'expired' | 'rejected' {
+  // listInvites only returns un-accepted rows. A declined invite is kept (rejectedAt
+  // set) so the admin sees it and can re-invite; rejection wins over expiry.
+  if (inv.rejectedAt) return 'rejected';
+  if (inv.expiresAt < new Date()) return 'expired';
+  return 'pending';
+}
+
+export function serializeInvitation(
+  inv: OrgInvitation,
+): z.infer<typeof InvitationSummary> {
+  const status = invitationStatus(inv);
   return {
     id: inv.id,
     email: inv.email,
+    role: inv.role,
     invitedAt: inv.createdAt.toISOString(),
     expiresAt: inv.expiresAt.toISOString(),
     status,
   };
 }
 
-export function serializeInvitePreview(p: InvitePreview): z.infer<typeof InvitePreviewResponse> {
-  return { orgId: p.orgId, orgName: p.orgName, email: p.email, status: p.status as InviteStatus };
+export function serializeInvitePreview(
+  p: InvitePreview,
+): z.infer<typeof InvitePreviewResponse> {
+  return {
+    orgId: p.orgId,
+    orgName: p.orgName,
+    email: p.email,
+    status: p.status as InviteStatus,
+  };
 }

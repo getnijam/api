@@ -1,4 +1,11 @@
-import { pgTable, text, timestamp, uuid, index, unique } from 'drizzle-orm/pg-core';
+import {
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  index,
+  unique,
+} from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { projects } from './projects.js';
 
@@ -18,6 +25,12 @@ export const users = pgTable('users', {
   // challenge and the public `twoFactorEnabled` flag. The secret + backup codes live
   // in their own tables below (never serialized alongside the user).
   totpEnabledAt: timestamp('totp_enabled_at'),
+  // The org the user most recently opened — drives the post-login landing redirect
+  // (straight to this org instead of the picker). Null until they open one. Kept
+  // FK-less on purpose (an `orgs` import here breaks Drizzle's relation inference via
+  // a cycle): a stale value after the org is deleted or membership is lost is handled
+  // gracefully — the org layout's beforeLoad bounces non-members back to /orgs.
+  lastOrgId: uuid('last_org_id'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
@@ -139,17 +152,35 @@ export const usersRelations = relations(users, ({ many, one }) => ({
   totpBackupCodes: many(userTotpBackupCodes),
 }));
 
-export const userTotpSecretsRelations = relations(userTotpSecrets, ({ one }) => ({
-  user: one(users, { fields: [userTotpSecrets.userId], references: [users.id] }),
-}));
+export const userTotpSecretsRelations = relations(
+  userTotpSecrets,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [userTotpSecrets.userId],
+      references: [users.id],
+    }),
+  }),
+);
 
-export const userTotpBackupCodesRelations = relations(userTotpBackupCodes, ({ one }) => ({
-  user: one(users, { fields: [userTotpBackupCodes.userId], references: [users.id] }),
-}));
+export const userTotpBackupCodesRelations = relations(
+  userTotpBackupCodes,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [userTotpBackupCodes.userId],
+      references: [users.id],
+    }),
+  }),
+);
 
-export const twoFactorChallengesRelations = relations(twoFactorChallenges, ({ one }) => ({
-  user: one(users, { fields: [twoFactorChallenges.userId], references: [users.id] }),
-}));
+export const twoFactorChallengesRelations = relations(
+  twoFactorChallenges,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [twoFactorChallenges.userId],
+      references: [users.id],
+    }),
+  }),
+);
 
 export const oauthAccountsRelations = relations(oauthAccounts, ({ one }) => ({
   user: one(users, { fields: [oauthAccounts.userId], references: [users.id] }),
@@ -159,13 +190,25 @@ export const sessionsRelations = relations(sessions, ({ one }) => ({
   user: one(users, { fields: [sessions.userId], references: [users.id] }),
 }));
 
-export const emailVerificationTokensRelations = relations(emailVerificationTokens, ({ one }) => ({
-  user: one(users, { fields: [emailVerificationTokens.userId], references: [users.id] }),
-}));
+export const emailVerificationTokensRelations = relations(
+  emailVerificationTokens,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [emailVerificationTokens.userId],
+      references: [users.id],
+    }),
+  }),
+);
 
-export const passwordResetTokensRelations = relations(passwordResetTokens, ({ one }) => ({
-  user: one(users, { fields: [passwordResetTokens.userId], references: [users.id] }),
-}));
+export const passwordResetTokensRelations = relations(
+  passwordResetTokens,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [passwordResetTokens.userId],
+      references: [users.id],
+    }),
+  }),
+);
 
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;

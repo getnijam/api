@@ -197,6 +197,13 @@
       "when": 1782013680140,
       "tag": "0027_drop_project_repo_config",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1782021327494,
+      "tag": "0028_last_org_and_invite_reject",
+      "breakpoints": true
     }
   ]
 }

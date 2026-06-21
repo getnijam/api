@@ -1,6 +1,11 @@
 import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { orgs, orgMembers, orgInvitations, orgUsagePeriods } from '../db/schema/index.js';
+import {
+  orgs,
+  orgMembers,
+  orgInvitations,
+  orgUsagePeriods,
+} from '../db/schema/index.js';
 import type { OrgUsagePeriod } from '../db/schema/index.js';
 import { planLimits } from '../lib/plans.js';
 import { CENTICREDITS_PER_CREDIT, toCredits } from '../lib/credits.js';
@@ -22,7 +27,10 @@ export function billingEnforced(): boolean {
  * the 1st. Short months clamp to their last day (Jan 31 → Feb 28 → Mar 31, then
  * back to the 31st), the standard billing-cycle behaviour.
  */
-export function billingPeriod(anchor: Date, now = new Date()): { start: Date; end: Date } {
+export function billingPeriod(
+  anchor: Date,
+  now = new Date(),
+): { start: Date; end: Date } {
   const aYear = anchor.getUTCFullYear();
   const aMonth = anchor.getUTCMonth();
   const aDay = anchor.getUTCDate();
@@ -82,11 +90,16 @@ export async function getUsagePeriod(orgId: string): Promise<OrgUsagePeriod> {
   const inserted = await db
     .insert(orgUsagePeriods)
     .values({ orgId, periodStart: start, periodEnd: end })
-    .onConflictDoNothing({ target: [orgUsagePeriods.orgId, orgUsagePeriods.periodStart] })
+    .onConflictDoNothing({
+      target: [orgUsagePeriods.orgId, orgUsagePeriods.periodStart],
+    })
     .returning();
   if (inserted[0]) return inserted[0];
   const existing = await db.query.orgUsagePeriods.findFirst({
-    where: and(eq(orgUsagePeriods.orgId, orgId), eq(orgUsagePeriods.periodStart, start)),
+    where: and(
+      eq(orgUsagePeriods.orgId, orgId),
+      eq(orgUsagePeriods.periodStart, start),
+    ),
   });
   return existing!;
 }
@@ -164,7 +177,10 @@ export async function seatUsage(orgId: string): Promise<SeatUsage> {
     columns: { plan: true },
   });
   const plan = org?.plan ?? 'free';
-  const [m] = await db.select({ n: count() }).from(orgMembers).where(eq(orgMembers.orgId, orgId));
+  const [m] = await db
+    .select({ n: count() })
+    .from(orgMembers)
+    .where(eq(orgMembers.orgId, orgId));
   const [p] = await db
     .select({ n: count() })
     .from(orgInvitations)
@@ -172,10 +188,16 @@ export async function seatUsage(orgId: string): Promise<SeatUsage> {
       and(
         eq(orgInvitations.orgId, orgId),
         isNull(orgInvitations.acceptedAt),
+        isNull(orgInvitations.rejectedAt),
         gt(orgInvitations.expiresAt, new Date()),
       ),
     );
-  return { plan, members: Number(m?.n ?? 0), pending: Number(p?.n ?? 0), limit: planLimits(plan).seats };
+  return {
+    plan,
+    members: Number(m?.n ?? 0),
+    pending: Number(p?.n ?? 0),
+    limit: planLimits(plan).seats,
+  };
 }
 
 export interface OrgBillingFields {
@@ -191,7 +213,10 @@ export interface OrgBillingFields {
  * Apply Polar subscription state to an org — the webhook's write path. Only the
  * provided fields change. Idempotent: webhooks set absolute state, not deltas.
  */
-export async function updateOrgBilling(orgId: string, fields: OrgBillingFields): Promise<void> {
+export async function updateOrgBilling(
+  orgId: string,
+  fields: OrgBillingFields,
+): Promise<void> {
   await db
     .update(orgs)
     .set({ ...fields, updatedAt: new Date() })

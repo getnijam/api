@@ -25,7 +25,12 @@ import type { Project, SecretKey } from '../../db/schema/index.js';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export type StepResult = { name: string; ok: boolean; durationMs: number; error?: string };
+export type StepResult = {
+  name: string;
+  ok: boolean;
+  durationMs: number;
+  error?: string;
+};
 export type ServiceCheckResult = {
   service: string;
   ok: boolean;
@@ -45,7 +50,10 @@ class RollbackSignal extends Error {}
  * rolled back. Stops at the first failing step (a failed statement aborts the whole
  * Postgres transaction anyway) and records which step failed and why.
  */
-async function runRolledBackCheck(service: string, steps: Step[]): Promise<ServiceCheckResult> {
+async function runRolledBackCheck(
+  service: string,
+  steps: Step[],
+): Promise<ServiceCheckResult> {
   const stepResults: StepResult[] = [];
   const startedAt = performance.now();
 
@@ -56,7 +64,12 @@ async function runRolledBackCheck(service: string, steps: Step[]): Promise<Servi
         try {
           await step.run(tx);
         } catch (err) {
-          stepResults.push({ name: step.name, ok: false, durationMs: elapsed(s), error: message(err) });
+          stepResults.push({
+            name: step.name,
+            ok: false,
+            durationMs: elapsed(s),
+            error: message(err),
+          });
           throw new RollbackSignal(); // abort the remaining steps + roll back
         }
         stepResults.push({ name: step.name, ok: true, durationMs: elapsed(s) });
@@ -68,7 +81,12 @@ async function runRolledBackCheck(service: string, steps: Step[]): Promise<Servi
     // RollbackSignal is the expected, intentional rollback. Anything else means the
     // transaction itself failed (e.g. the database is unreachable).
     if (!(err instanceof RollbackSignal)) {
-      stepResults.push({ name: 'open database transaction', ok: false, durationMs: 0, error: message(err) });
+      stepResults.push({
+        name: 'open database transaction',
+        ok: false,
+        durationMs: 0,
+        error: message(err),
+      });
     }
   }
 
@@ -102,7 +120,11 @@ export function authCheck(): Promise<ServiceCheckResult> {
       run: async (tx) => {
         const [user] = await tx
           .insert(users)
-          .values({ email, passwordHash: ctx.passwordHash!, name: 'Status Check' })
+          .values({
+            email,
+            passwordHash: ctx.passwordHash!,
+            name: 'Status Check',
+          })
           .returning();
         ctx.userId = user!.id;
       },
@@ -110,9 +132,14 @@ export function authCheck(): Promise<ServiceCheckResult> {
     {
       name: 'read back + verify password (login)',
       run: async (tx) => {
-        const [user] = await tx.select().from(users).where(eq(users.id, ctx.userId!)).limit(1);
+        const [user] = await tx
+          .select()
+          .from(users)
+          .where(eq(users.id, ctx.userId!))
+          .limit(1);
         if (!user?.passwordHash) throw new Error('user not found after insert');
-        if (!(await verify(user.passwordHash, password))) throw new Error('password did not verify');
+        if (!(await verify(user.passwordHash, password)))
+          throw new Error('password did not verify');
       },
     },
     {
@@ -150,7 +177,10 @@ export function ingestCheck(): Promise<ServiceCheckResult> {
     {
       name: 'create org',
       run: async (tx) => {
-        const [org] = await tx.insert(orgs).values({ name: 'Status Check Org' }).returning();
+        const [org] = await tx
+          .insert(orgs)
+          .values({ name: 'Status Check Org' })
+          .returning();
         ctx.orgId = org!.id;
       },
     },
@@ -159,7 +189,11 @@ export function ingestCheck(): Promise<ServiceCheckResult> {
       run: async (tx) => {
         const [project] = await tx
           .insert(projects)
-          .values({ orgId: ctx.orgId!, name: 'Status Check Project', testFramework: 'playwright' })
+          .values({
+            orgId: ctx.orgId!,
+            name: 'Status Check Project',
+            testFramework: 'playwright',
+          })
           .returning();
         ctx.projectId = project!.id;
       },
@@ -185,7 +219,11 @@ export function ingestCheck(): Promise<ServiceCheckResult> {
       run: async (tx) => {
         const [run] = await tx
           .insert(runs)
-          .values({ projectId: ctx.projectId!, status: 'running', startedAt: new Date() })
+          .values({
+            projectId: ctx.projectId!,
+            status: 'running',
+            startedAt: new Date(),
+          })
           .returning();
         ctx.runId = run!.id;
       },
@@ -210,8 +248,12 @@ export function ingestCheck(): Promise<ServiceCheckResult> {
     {
       name: 'read back execution',
       run: async (tx) => {
-        const rows = await tx.select().from(testExecutions).where(eq(testExecutions.runId, ctx.runId!));
-        if (rows.length !== 1) throw new Error(`expected 1 execution, found ${rows.length}`);
+        const rows = await tx
+          .select()
+          .from(testExecutions)
+          .where(eq(testExecutions.runId, ctx.runId!));
+        if (rows.length !== 1)
+          throw new Error(`expected 1 execution, found ${rows.length}`);
       },
     },
   ]);
@@ -224,17 +266,29 @@ export function ingestCheck(): Promise<ServiceCheckResult> {
  * (`keyAllowsProject`), and run a representative read query (list the project's runs).
  */
 export function mcpCheck(): Promise<ServiceCheckResult> {
-  const ctx: { orgId?: string; project?: Project; runId?: string; readKeyRaw?: string } = {};
+  const ctx: {
+    orgId?: string;
+    project?: Project;
+    runId?: string;
+    readKeyRaw?: string;
+  } = {};
 
   return runRolledBackCheck('mcp', [
     {
       name: 'seed org + project',
       run: async (tx) => {
-        const [org] = await tx.insert(orgs).values({ name: 'Status Check Org' }).returning();
+        const [org] = await tx
+          .insert(orgs)
+          .values({ name: 'Status Check Org' })
+          .returning();
         ctx.orgId = org!.id;
         const [project] = await tx
           .insert(projects)
-          .values({ orgId: org!.id, name: 'Status Check Project', testFramework: 'playwright' })
+          .values({
+            orgId: org!.id,
+            name: 'Status Check Project',
+            testFramework: 'playwright',
+          })
           .returning();
         ctx.project = project!;
       },
@@ -244,7 +298,11 @@ export function mcpCheck(): Promise<ServiceCheckResult> {
       run: async (tx) => {
         const [run] = await tx
           .insert(runs)
-          .values({ projectId: ctx.project!.id, status: 'passed', startedAt: new Date() })
+          .values({
+            projectId: ctx.project!.id,
+            status: 'passed',
+            startedAt: new Date(),
+          })
           .returning();
         ctx.runId = run!.id;
         await tx.insert(testExecutions).values({
@@ -287,7 +345,8 @@ export function mcpCheck(): Promise<ServiceCheckResult> {
           .where(eq(secretKeys.tokenHash, hashToken(ctx.readKeyRaw!)))
           .limit(1);
         if (!key) throw new Error('read key not found by token hash');
-        if (key.kind !== 'read') throw new Error(`expected kind 'read', got '${key.kind}'`);
+        if (key.kind !== 'read')
+          throw new Error(`expected kind 'read', got '${key.kind}'`);
         if (!keyAllowsProject(key as SecretKey, ctx.project!)) {
           throw new Error('read key does not authorize its own project');
         }
@@ -296,8 +355,12 @@ export function mcpCheck(): Promise<ServiceCheckResult> {
     {
       name: 'read project runs (MCP list_runs)',
       run: async (tx) => {
-        const rows = await tx.select().from(runs).where(eq(runs.projectId, ctx.project!.id));
-        if (rows.length !== 1) throw new Error(`expected 1 run, found ${rows.length}`);
+        const rows = await tx
+          .select()
+          .from(runs)
+          .where(eq(runs.projectId, ctx.project!.id));
+        if (rows.length !== 1)
+          throw new Error(`expected 1 run, found ${rows.length}`);
       },
     },
   ]);
@@ -324,7 +387,9 @@ export function userManagementCheck(): Promise<ServiceCheckResult> {
           .values({ name: 'Status Check Org', createdByUserId: admin!.id })
           .returning();
         ctx.orgId = org!.id;
-        await tx.insert(orgMembers).values({ orgId: org!.id, userId: admin!.id, role: 'admin' });
+        await tx
+          .insert(orgMembers)
+          .values({ orgId: org!.id, userId: admin!.id, role: 'admin' });
       },
     },
     {
@@ -335,14 +400,20 @@ export function userManagementCheck(): Promise<ServiceCheckResult> {
           .values({ email: syntheticEmail('um-member'), name: 'Status Member' })
           .returning();
         ctx.memberId = member!.id;
-        await tx.insert(orgMembers).values({ orgId: ctx.orgId!, userId: member!.id, role: 'member' });
+        await tx
+          .insert(orgMembers)
+          .values({ orgId: ctx.orgId!, userId: member!.id, role: 'member' });
       },
     },
     {
       name: 'verify membership',
       run: async (tx) => {
-        const rows = await tx.select().from(orgMembers).where(eq(orgMembers.orgId, ctx.orgId!));
-        if (rows.length !== 2) throw new Error(`expected 2 members, found ${rows.length}`);
+        const rows = await tx
+          .select()
+          .from(orgMembers)
+          .where(eq(orgMembers.orgId, ctx.orgId!));
+        if (rows.length !== 2)
+          throw new Error(`expected 2 members, found ${rows.length}`);
       },
     },
     {
@@ -350,9 +421,20 @@ export function userManagementCheck(): Promise<ServiceCheckResult> {
       run: async (tx) => {
         await tx
           .delete(orgMembers)
-          .where(and(eq(orgMembers.orgId, ctx.orgId!), eq(orgMembers.userId, ctx.memberId!)));
-        const rows = await tx.select().from(orgMembers).where(eq(orgMembers.orgId, ctx.orgId!));
-        if (rows.length !== 1) throw new Error(`expected 1 member after removal, found ${rows.length}`);
+          .where(
+            and(
+              eq(orgMembers.orgId, ctx.orgId!),
+              eq(orgMembers.userId, ctx.memberId!),
+            ),
+          );
+        const rows = await tx
+          .select()
+          .from(orgMembers)
+          .where(eq(orgMembers.orgId, ctx.orgId!));
+        if (rows.length !== 1)
+          throw new Error(
+            `expected 1 member after removal, found ${rows.length}`,
+          );
       },
     },
   ]);

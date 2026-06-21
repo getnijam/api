@@ -12,6 +12,7 @@ import { registerOAuthAccounts } from './oauth-accounts.js';
 import { registerUpdatePassword } from './update-password.js';
 import { registerMe } from './me.js';
 import { registerUpdateMe } from './update-me.js';
+import { registerSetLastOrg } from './set-last-org.js';
 import { registerUploadMyAvatar } from './upload-avatar.js';
 import { registerDeleteMyAvatar } from './delete-avatar.js';
 import { registerGetUserAvatar } from './get-avatar.js';
@@ -39,6 +40,7 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>): void {
   registerUpdatePassword(app);
   registerMe(app);
   registerUpdateMe(app);
+  registerSetLastOrg(app);
   registerUploadMyAvatar(app);
   registerDeleteMyAvatar(app);
   registerGetUserAvatar(app);

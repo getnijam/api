@@ -71,13 +71,19 @@ export async function changeMemberRole(
   const target = await getMembership(targetUserId, orgId);
   if (!target) throw new HttpError(404, 'MEMBER_NOT_FOUND');
   if (target.role === role) return;
-  if (target.role === 'admin' && role === 'member' && (await countAdmins(orgId)) <= 1) {
+  if (
+    target.role === 'admin' &&
+    role === 'member' &&
+    (await countAdmins(orgId)) <= 1
+  ) {
     throw new HttpError(400, 'LAST_ADMIN');
   }
   await db
     .update(orgMembers)
     .set({ role })
-    .where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, targetUserId)));
+    .where(
+      and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, targetUserId)),
+    );
 }
 
 /** Pending (not-yet-accepted) invitations for an org, newest first. */
@@ -85,7 +91,9 @@ export async function listInvites(orgId: string): Promise<OrgInvitation[]> {
   return db
     .select()
     .from(orgInvitations)
-    .where(and(eq(orgInvitations.orgId, orgId), isNull(orgInvitations.acceptedAt)))
+    .where(
+      and(eq(orgInvitations.orgId, orgId), isNull(orgInvitations.acceptedAt)),
+    )
     .orderBy(desc(orgInvitations.createdAt));
 }
 
@@ -106,7 +114,9 @@ export async function inviteToOrg(
     .select({ id: orgMembers.id })
     .from(orgMembers)
     .innerJoin(users, eq(users.id, orgMembers.userId))
-    .where(and(eq(orgMembers.orgId, orgId), sql`lower(${users.email}) = ${email}`))
+    .where(
+      and(eq(orgMembers.orgId, orgId), sql`lower(${users.email}) = ${email}`),
+    )
     .limit(1);
   if (memberWithEmail.length > 0) throw new HttpError(409, 'ALREADY_MEMBER');
 
@@ -130,7 +140,16 @@ export async function inviteToOrg(
   if (pending[0]) {
     const [updated] = await db
       .update(orgInvitations)
-      .set({ tokenHash, expiresAt, invitedByUserId, role, createdAt: new Date() })
+      // Reissuing also un-rejects: re-inviting a declined invitee reactivates the
+      // invite (new token + expiry, rejectedAt cleared) and re-sends the email.
+      .set({
+        tokenHash,
+        expiresAt,
+        invitedByUserId,
+        role,
+        rejectedAt: null,
+        createdAt: new Date(),
+      })
       .where(eq(orgInvitations.id, pending[0].id))
       .returning();
     invite = updated!;
@@ -151,22 +170,34 @@ export async function inviteToOrg(
   }
 
   const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
-  const inviter = await db.query.users.findFirst({ where: eq(users.id, invitedByUserId) });
-  await sendOrgInviteEmail(email, rawToken, org?.name ?? 'your team', inviter?.name ?? null);
+  const inviter = await db.query.users.findFirst({
+    where: eq(users.id, invitedByUserId),
+  });
+  await sendOrgInviteEmail(
+    email,
+    rawToken,
+    org?.name ?? 'your team',
+    inviter?.name ?? null,
+  );
 
   return invite;
 }
 
 /** Revoke (delete) a pending invitation belonging to an org. */
-export async function revokeInvite(orgId: string, inviteId: string): Promise<void> {
+export async function revokeInvite(
+  orgId: string,
+  inviteId: string,
+): Promise<void> {
   const deleted = await db
     .delete(orgInvitations)
-    .where(and(eq(orgInvitations.orgId, orgId), eq(orgInvitations.id, inviteId)))
+    .where(
+      and(eq(orgInvitations.orgId, orgId), eq(orgInvitations.id, inviteId)),
+    )
     .returning({ id: orgInvitations.id });
   if (deleted.length === 0) throw new HttpError(404, 'INVITE_NOT_FOUND');
 }
 
-export type InviteStatus = 'pending' | 'expired' | 'accepted';
+export type InviteStatus = 'pending' | 'expired' | 'accepted' | 'rejected';
 
 export interface InvitePreview {
   orgId: string;
@@ -177,6 +208,7 @@ export interface InvitePreview {
 
 function inviteStatus(inv: OrgInvitation): InviteStatus {
   if (inv.acceptedAt) return 'accepted';
+  if (inv.rejectedAt) return 'rejected';
   if (inv.expiresAt < new Date()) return 'expired';
   return 'pending';
 }
@@ -189,7 +221,12 @@ export async function previewInvite(rawToken: string): Promise<InvitePreview> {
     with: { org: true },
   });
   if (!inv) throw new HttpError(404, 'INVITE_NOT_FOUND');
-  return { orgId: inv.orgId, orgName: inv.org.name, email: inv.email, status: inviteStatus(inv) };
+  return {
+    orgId: inv.orgId,
+    orgName: inv.org.name,
+    email: inv.email,
+    status: inviteStatus(inv),
+  };
 }
 
 /**
@@ -225,12 +262,37 @@ export async function acceptInviteById(
   return finalizeAccept(inv, user);
 }
 
+/**
+ * Decline an invitation by its id. Marks `rejectedAt` (the row is kept, not deleted)
+ * so the inviting admin sees it was declined and can re-invite. Validates the invite
+ * is addressed to this user; a no-op if already accepted.
+ */
+export async function rejectInviteById(
+  invitationId: string,
+  user: User,
+): Promise<void> {
+  const inv = await db.query.orgInvitations.findFirst({
+    where: eq(orgInvitations.id, invitationId),
+  });
+  if (!inv) throw new HttpError(404, 'INVITE_NOT_FOUND');
+  if (user.email.toLowerCase() !== inv.email.toLowerCase()) {
+    throw new HttpError(403, 'INVITE_EMAIL_MISMATCH');
+  }
+  if (inv.acceptedAt) return; // already joined — nothing to decline
+  if (inv.rejectedAt) return; // already declined — idempotent
+  await db
+    .update(orgInvitations)
+    .set({ rejectedAt: new Date() })
+    .where(eq(orgInvitations.id, inv.id));
+}
+
 /** Shared accept logic for both the token and the id flows. `inv` includes its `org`. */
 async function finalizeAccept(
   inv: OrgInvitation & { org: { id: string; name: string } },
   user: User,
 ): Promise<{ orgId: string; orgName: string }> {
-  if (!inv.acceptedAt && inv.expiresAt < new Date()) throw new HttpError(400, 'INVITE_EXPIRED');
+  if (!inv.acceptedAt && inv.expiresAt < new Date())
+    throw new HttpError(400, 'INVITE_EXPIRED');
   if (user.email.toLowerCase() !== inv.email.toLowerCase()) {
     throw new HttpError(403, 'INVITE_EMAIL_MISMATCH');
   }
@@ -239,11 +301,15 @@ async function finalizeAccept(
   // existing member is a no-op below and skips this check.
   if (billingEnforced()) {
     const alreadyMember = await db.query.orgMembers.findFirst({
-      where: and(eq(orgMembers.orgId, inv.orgId), eq(orgMembers.userId, user.id)),
+      where: and(
+        eq(orgMembers.orgId, inv.orgId),
+        eq(orgMembers.userId, user.id),
+      ),
     });
     if (!alreadyMember) {
       const seats = await seatUsage(inv.orgId);
-      if (seats.members >= seats.limit) throw new HttpError(402, 'SEAT_LIMIT_REACHED');
+      if (seats.members >= seats.limit)
+        throw new HttpError(402, 'SEAT_LIMIT_REACHED');
     }
   }
 
@@ -257,7 +323,8 @@ async function finalizeAccept(
     if (!inv.acceptedAt) {
       await tx
         .update(orgInvitations)
-        .set({ acceptedAt: new Date() })
+        // Clear any prior rejection — accepting supersedes a decline.
+        .set({ acceptedAt: new Date(), rejectedAt: null })
         .where(eq(orgInvitations.id, inv.id));
     }
   });
@@ -275,7 +342,9 @@ export type PendingInvitation = {
 };
 
 /** Pending (unaccepted, unexpired) invitations addressed to this email, newest first. */
-export async function listUserPendingInvitations(email: string): Promise<PendingInvitation[]> {
+export async function listUserPendingInvitations(
+  email: string,
+): Promise<PendingInvitation[]> {
   const rows = await db
     .select({
       id: orgInvitations.id,
@@ -292,6 +361,7 @@ export async function listUserPendingInvitations(email: string): Promise<Pending
       and(
         sql`lower(${orgInvitations.email}) = ${email.toLowerCase()}`,
         isNull(orgInvitations.acceptedAt),
+        isNull(orgInvitations.rejectedAt),
         gt(orgInvitations.expiresAt, new Date()),
       ),
     )

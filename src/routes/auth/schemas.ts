@@ -12,6 +12,8 @@ export const UserPublic = z
     hasPassword: z.boolean(),
     /** Whether TOTP two-factor authentication is enabled. */
     twoFactorEnabled: z.boolean(),
+    /** The org the user most recently opened — drives the post-login landing redirect. */
+    lastOrgId: z.string().uuid().nullable(),
     createdAt: z.string().datetime(),
   })
   .openapi('UserPublic');
@@ -19,6 +21,10 @@ export const UserPublic = z
 export const UpdateMeBody = z
   .object({ name: z.string().max(80).nullish() })
   .openapi('UpdateMeBody');
+
+export const SetLastOrgBody = z
+  .object({ orgId: z.string().uuid() })
+  .openapi('SetLastOrgBody');
 
 /** Minimal user shape returned by signup (id + email only). */
 export const UserMinimal = z
@@ -89,12 +95,22 @@ export const OAuthAccountsResponse = z
   .object({ accounts: z.array(OAuthAccountInfo) })
   .openapi('OAuthAccountsResponse');
 
-export const AuthOkResponse = z.object({ ok: z.literal(true) }).openapi('AuthOkResponse');
+export const AuthOkResponse = z
+  .object({ ok: z.literal(true) })
+  .openapi('AuthOkResponse');
 
-export const UserResponse = z.object({ user: UserPublic }).openapi('UserResponse');
-export const SignupResponse = z.object({ user: UserMinimal }).openapi('SignupResponse');
-export const VerifiedResponse = z.object({ verified: z.literal(true) }).openapi('VerifiedResponse');
-export const ResetResponse = z.object({ reset: z.literal(true) }).openapi('ResetResponse');
+export const UserResponse = z
+  .object({ user: UserPublic })
+  .openapi('UserResponse');
+export const SignupResponse = z
+  .object({ user: UserMinimal })
+  .openapi('SignupResponse');
+export const VerifiedResponse = z
+  .object({ verified: z.literal(true) })
+  .openapi('VerifiedResponse');
+export const ResetResponse = z
+  .object({ reset: z.literal(true) })
+  .openapi('ResetResponse');
 
 // ── Two-factor authentication (TOTP) ─────────────────────────────────────────────
 
@@ -123,7 +139,10 @@ export const TotpReauthBody = z
 
 /** Login step-2 body: the challenge token from step-1 plus a TOTP or backup code. */
 export const Login2faBody = z
-  .object({ challengeToken: z.string().min(1), code: z.string().min(1).max(20) })
+  .object({
+    challengeToken: z.string().min(1),
+    code: z.string().min(1).max(20),
+  })
   .openapi('Login2faBody');
 
 /** Login step-1 returns this instead of a session when the account has 2FA enabled. */

@@ -1,9 +1,22 @@
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import * as Sentry from '@sentry/node';
-import { getOAuthConfig, type OAuthProvider } from '../../services/oauth-config.js';
-import { signState, verifyState, safeNext } from '../../services/oauth-state.js';
-import { googleAuthorizeUrl, googleIdentity } from '../../services/oauth/google.js';
-import { githubAuthorizeUrl, githubIdentity } from '../../services/oauth/github.js';
+import {
+  getOAuthConfig,
+  type OAuthProvider,
+} from '../../services/oauth-config.js';
+import {
+  signState,
+  verifyState,
+  safeNext,
+} from '../../services/oauth-state.js';
+import {
+  googleAuthorizeUrl,
+  googleIdentity,
+} from '../../services/oauth/google.js';
+import {
+  githubAuthorizeUrl,
+  githubIdentity,
+} from '../../services/oauth/github.js';
 import {
   resolveOAuthLogin,
   linkProviderToUser,
@@ -24,10 +37,15 @@ function isProvider(p: string): p is OAuthProvider {
 }
 
 function authorizeUrl(provider: OAuthProvider, state: string): string {
-  return provider === 'google' ? googleAuthorizeUrl(state) : githubAuthorizeUrl(state);
+  return provider === 'google'
+    ? googleAuthorizeUrl(state)
+    : githubAuthorizeUrl(state);
 }
 
-function fetchIdentity(provider: OAuthProvider, code: string): Promise<OAuthIdentity> {
+function fetchIdentity(
+  provider: OAuthProvider,
+  code: string,
+): Promise<OAuthIdentity> {
   return provider === 'google' ? googleIdentity(code) : githubIdentity(code);
 }
 
@@ -41,7 +59,8 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
   app.get('/v1/auth/oauth/:provider/start', (c) => {
     const provider = c.req.param('provider');
     const next = safeNext(c.req.query('next'));
-    if (!isProvider(provider)) return c.redirect(`${webUrl()}/login?oauthError=unavailable`);
+    if (!isProvider(provider))
+      return c.redirect(`${webUrl()}/login?oauthError=unavailable`);
     try {
       getOAuthConfig(provider); // 503 if the provider isn't configured
       const state = signState({ provider, next, mode: 'login' });
@@ -58,11 +77,17 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
   app.get('/v1/auth/oauth/:provider/link', requireAuth, (c) => {
     const provider = c.req.param('provider');
     const next = safeNext(c.req.query('next'));
-    const back = (reason: string) => c.redirect(`${webUrl()}${next}?connectError=${reason}`);
+    const back = (reason: string) =>
+      c.redirect(`${webUrl()}${next}?connectError=${reason}`);
     if (!isProvider(provider)) return back('unavailable');
     try {
       getOAuthConfig(provider);
-      const state = signState({ provider, next, mode: 'link', userId: c.get('user').id });
+      const state = signState({
+        provider,
+        next,
+        mode: 'link',
+        userId: c.get('user').id,
+      });
       return c.redirect(authorizeUrl(provider, state));
     } catch {
       return back('unavailable');
@@ -96,7 +121,8 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
     // account dialog from re-opening on a login failure, and vice versa.
     const failBase = isLink ? `${webUrl()}${state.next}` : `${webUrl()}/login`;
     const failParam = isLink ? 'connectError' : 'oauthError';
-    const fail = (reason: string) => c.redirect(`${failBase}?${failParam}=${reason}`);
+    const fail = (reason: string) =>
+      c.redirect(`${failBase}?${failParam}=${reason}`);
 
     if (denied || !code) return fail('denied');
 
@@ -106,14 +132,23 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
       if (isLink) {
         if (!state.userId) return fail('failed');
         await linkProviderToUser(state.userId, identity);
-        return c.redirect(`${webUrl()}${state.next}?connected=${providerParam}`);
+        return c.redirect(
+          `${webUrl()}${state.next}?connected=${providerParam}`,
+        );
       }
 
       const user = await resolveOAuthLogin(identity);
       await createSession(c, user.id);
-      return c.redirect(`${webUrl()}${state.next}`);
+      // Land returning users on their last-opened org. Only when `next` is the generic
+      // picker default — an explicit deep-link `next` (from the auth gate) is honored.
+      const dest =
+        state.next === '/orgs' && user.lastOrgId
+          ? `/orgs/${user.lastOrgId}/projects`
+          : state.next;
+      return c.redirect(`${webUrl()}${dest}`);
     } catch (err) {
-      if (err instanceof OAuthLoginError || err instanceof OAuthLinkError) return fail(err.reason);
+      if (err instanceof OAuthLoginError || err instanceof OAuthLinkError)
+        return fail(err.reason);
       Sentry.captureException(err);
       console.error('[nijam] oauth callback failed', err);
       return fail('failed');

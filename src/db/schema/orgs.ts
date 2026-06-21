@@ -1,4 +1,13 @@
-import { pgTable, text, timestamp, uuid, integer, boolean, index, unique } from 'drizzle-orm/pg-core';
+import {
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  integer,
+  boolean,
+  index,
+  unique,
+} from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { users } from './auth.js';
 import { projects } from './projects.js';
@@ -27,7 +36,9 @@ export const orgs = pgTable('orgs', {
   // Who created this org — used for the per-user org-creation cap (anti-abuse;
   // perms stay flat otherwise). Nullable: legacy orgs predate it, and the FK
   // nulls out if the creator's user is deleted (the org itself persists).
-  createdByUserId: uuid('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
@@ -72,6 +83,10 @@ export const orgInvitations = pgTable(
     }),
     expiresAt: timestamp('expires_at').notNull(),
     acceptedAt: timestamp('accepted_at'),
+    // Set when the invitee declines. Mutually exclusive with acceptedAt; the row is
+    // kept (not deleted) so the inviter sees it was declined and can re-invite, which
+    // clears this back to null and reissues the token (services/org-invite.ts).
+    rejectedAt: timestamp('rejected_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => ({
@@ -116,9 +131,12 @@ export const orgsRelations = relations(orgs, ({ many }) => ({
   usagePeriods: many(orgUsagePeriods),
 }));
 
-export const orgUsagePeriodsRelations = relations(orgUsagePeriods, ({ one }) => ({
-  org: one(orgs, { fields: [orgUsagePeriods.orgId], references: [orgs.id] }),
-}));
+export const orgUsagePeriodsRelations = relations(
+  orgUsagePeriods,
+  ({ one }) => ({
+    org: one(orgs, { fields: [orgUsagePeriods.orgId], references: [orgs.id] }),
+  }),
+);
 
 export const orgMembersRelations = relations(orgMembers, ({ one }) => ({
   org: one(orgs, { fields: [orgMembers.orgId], references: [orgs.id] }),
