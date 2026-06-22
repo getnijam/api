@@ -13,7 +13,7 @@ export class SsoLoginError extends Error {
       | 'sso_unavailable' // org not Pro / connection disabled
       | 'no_email' // the IdP returned no usable email
       | 'domain_not_allowed' // email domain isn't a verified domain of this connection
-      | 'not_provisioned', // JIT off and the user isn't an existing member
+      | 'not_provisioned', // JIT off and the user has no Nijam account yet (invite them first)
   ) {
     super(reason);
     this.name = 'SsoLoginError';
@@ -33,7 +33,10 @@ export class SsoLoginError extends Error {
  * 1. Existing `sso_identities` link → that user.
  * 2. Else a user with this email exists → link this connection to it.
  * 3. Else JIT on → create the user; JIT off → reject `not_provisioned`.
- * Then ensure org membership (JIT on adds it; JIT off requires it to already exist).
+ * Then add org membership when JIT is on. When JIT is off we leave membership unchanged —
+ * the user still authenticates (and can reach other orgs they belong to); they just
+ * aren't auto-added to this one. Authentication and org membership are kept separate so a
+ * user removed from an enforcing org is never locked out of Nijam as a whole.
  */
 export async function resolveSsoLogin(
   conn: OrgSsoConnection,
@@ -98,11 +101,17 @@ async function resolveUser(conn: OrgSsoConnection, identity: OidcIdentity): Prom
   return created!;
 }
 
-/** Ensure the user is a member of the org — JIT adds them; otherwise they must already be one. */
+/**
+ * Add the user to the org when JIT is on. When JIT is off we do NOT auto-add them — but
+ * we also must NOT block the login: SSO has authenticated the identity (the IdP vouched
+ * for the email), and membership in *this* org is separate authorization. Throwing here
+ * would lock a user out of Nijam entirely — including other orgs they belong to — just
+ * because the enforcing org removed them. (To truly revoke SSO access, the org
+ * deprovisions the user in the IdP, which stops them authenticating at all.)
+ */
 async function ensureMembership(conn: OrgSsoConnection, org: Org, userId: string): Promise<void> {
   const membership = await getMembership(userId, org.id);
-  if (membership) return;
-  if (!conn.jitProvisioning) throw new SsoLoginError('not_provisioned');
+  if (membership || !conn.jitProvisioning) return;
   await db
     .insert(orgMembers)
     .values({ orgId: org.id, userId, role: conn.defaultRole })
