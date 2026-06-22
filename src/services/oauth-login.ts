@@ -3,10 +3,11 @@ import { db } from '../db/client.js';
 import { oauthAccounts, users } from '../db/schema/index.js';
 import type { User } from '../db/schema/index.js';
 import type { OAuthIdentity } from './oauth/types.js';
+import { isSsoEnforced } from './sso-config.js';
 
 /** A reason the OAuth login couldn't complete (the callback maps it to a redirect). */
 export class OAuthLoginError extends Error {
-  constructor(public readonly reason: 'unverified_email') {
+  constructor(public readonly reason: 'unverified_email' | 'sso_enforced') {
     super(reason);
     this.name = 'OAuthLoginError';
   }
@@ -68,6 +69,12 @@ export async function linkProviderToUser(userId: string, identity: OAuthIdentity
  * stops someone from claiming an existing account via an unverified social email.
  */
 export async function resolveOAuthLogin(identity: OAuthIdentity): Promise<User> {
+  // SSO-enforced orgs block social login for their verified domains — the user must go
+  // through the IdP. Checked on the provider email (the common case).
+  if (identity.email && (await isSsoEnforced(identity.email))) {
+    throw new OAuthLoginError('sso_enforced');
+  }
+
   // 1. Existing link.
   const link = await db.query.oauthAccounts.findFirst({
     where: and(
@@ -77,7 +84,12 @@ export async function resolveOAuthLogin(identity: OAuthIdentity): Promise<User> 
   });
   if (link) {
     const user = await db.query.users.findFirst({ where: eq(users.id, link.userId) });
-    if (user) return user;
+    // Re-check on the account email too: a provider that hides its email (e.g. GitHub
+    // private) wouldn't match above, but the linked account may still be enforced.
+    if (user) {
+      if (await isSsoEnforced(user.email)) throw new OAuthLoginError('sso_enforced');
+      return user;
+    }
   }
 
   // Linking to / creating an account is only safe with a provider-verified email.

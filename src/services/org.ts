@@ -39,6 +39,16 @@ export async function assertOrgAdmin(userId: string, orgId: string): Promise<Org
   return m;
 }
 
+/**
+ * Throw 402 unless the org is on Pro. SSO is a Pro-only feature; this gate is
+ * **always enforced** (independent of `BILLING_ENFORCED`) and re-checked on every
+ * login, not just at config time — a Pro org that downgrades loses SSO immediately.
+ * Keyed purely on `plan`: a past-due/canceled org can't ingest anyway.
+ */
+export function assertOrgPro(org: Org): void {
+  if (org.plan !== 'pro') throw new HttpError(402, 'SSO_REQUIRES_PRO');
+}
+
 /** How many admins an org has — used to protect against removing/demoting the last one. */
 export async function countAdmins(orgId: string): Promise<number> {
   const [row] = await db

@@ -9,6 +9,7 @@ import { publicUser } from '../../lib/user.js';
 import { createSession } from '../../services/session.js';
 import { issueVerificationToken } from '../../services/verification.js';
 import { createTwoFactorChallenge } from '../../services/two-factor.js';
+import { isSsoEnforced } from '../../services/sso-config.js';
 import type { AppEnv } from '../../lib/types.js';
 import { LoginBody, LoginResult } from './schemas.js';
 
@@ -26,12 +27,21 @@ const loginRoute = createRoute({
   responses: {
     200: { content: { 'application/json': { schema: LoginResult } }, description: 'Signed in, or a 2FA challenge to complete' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Invalid credentials or unverified email' },
+    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Organization requires SSO' },
   },
 });
 
 export function registerLogin(app: OpenAPIHono<AppEnv>): void {
   app.openapi(loginRoute, async (c) => {
     const { email, password } = c.req.valid('json');
+
+    // If the org enforces SSO for this email's domain, password login is off-limits —
+    // they must go through the IdP. (Domain-level fact, already exposed by discovery, so
+    // returning it doesn't leak account existence.)
+    if (await isSsoEnforced(email)) {
+      return c.json(apiError('SSO_ENFORCED'), 403);
+    }
+
     const user = await db.query.users.findFirst({ where: eq(users.email, email) });
 
     // CRITICAL: always run a verify, even when the user doesn't exist OR is an

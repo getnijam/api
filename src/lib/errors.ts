@@ -96,6 +96,16 @@ export const ErrorCodes = {
   SLACK_AUTH_FAILED: 'SLACK_AUTH_FAILED',
   SLACK_API_ERROR: 'SLACK_API_ERROR',
 
+  // SSO (per-org enterprise OIDC) — admin config
+  SSO_REQUIRES_PRO: 'SSO_REQUIRES_PRO',
+  SSO_ENFORCED: 'SSO_ENFORCED',
+  SSO_NOT_CONFIGURED: 'SSO_NOT_CONFIGURED',
+  SSO_DISCOVERY_FAILED: 'SSO_DISCOVERY_FAILED',
+  SSO_DOMAIN_PUBLIC: 'SSO_DOMAIN_PUBLIC',
+  SSO_DOMAIN_IN_USE: 'SSO_DOMAIN_IN_USE',
+  SSO_DOMAIN_NOT_FOUND: 'SSO_DOMAIN_NOT_FOUND',
+  SSO_DOMAIN_VERIFICATION_FAILED: 'SSO_DOMAIN_VERIFICATION_FAILED',
+
   // Integrations — GitHub
   GITHUB_NOT_CONFIGURED: 'GITHUB_NOT_CONFIGURED',
   GITHUB_NOT_CONNECTED: 'GITHUB_NOT_CONNECTED',
@@ -187,6 +197,17 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   SLACK_STATE_INVALID: 'This Slack connection link is invalid or has expired. Please try again.',
   SLACK_AUTH_FAILED: "We couldn't connect to Slack. Please try again.",
   SLACK_API_ERROR: "Slack returned an error. Please try again.",
+  SSO_REQUIRES_PRO: 'Single sign-on is a Pro feature. Upgrade your organization to Pro to enable it.',
+  SSO_ENFORCED:
+    'Your organization requires single sign-on. Please sign in with your work email via SSO.',
+  SSO_NOT_CONFIGURED: 'Single sign-on is not set up for this organization.',
+  SSO_DISCOVERY_FAILED:
+    "We couldn't reach that identity provider. Double-check the issuer URL and try again.",
+  SSO_DOMAIN_PUBLIC: 'You can only verify a company email domain, not a public one (e.g. gmail.com).',
+  SSO_DOMAIN_IN_USE: 'That email domain is already claimed by another organization.',
+  SSO_DOMAIN_NOT_FOUND: 'We could not find that domain.',
+  SSO_DOMAIN_VERIFICATION_FAILED:
+    "We couldn't find the verification TXT record yet. DNS changes can take a few minutes to propagate.",
   GITHUB_NOT_CONFIGURED: 'GitHub is not available right now. Please try again later.',
   GITHUB_NOT_CONNECTED: 'Install the Nijam GitHub App for this organization first.',
   GITHUB_STATE_INVALID: 'This GitHub connection link is invalid or has expired. Please try again.',

@@ -204,6 +204,20 @@
       "when": 1782021327494,
       "tag": "0028_last_org_and_invite_reject",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1782105036037,
+      "tag": "0029_sso_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1782110491150,
+      "tag": "0030_sso_enforced",
+      "breakpoints": true
     }
   ]
 }

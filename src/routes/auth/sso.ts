@@ -1,0 +1,100 @@
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import * as Sentry from '@sentry/node';
+import { eq } from 'drizzle-orm';
+import { db } from '../../db/client.js';
+import { orgs } from '../../db/schema/index.js';
+import { safeNext } from '../../services/oauth-state.js';
+import {
+  emailDomain,
+  normalizeDomain,
+  findActiveConnectionByDomain,
+  loadConnection,
+  clientConfigFor,
+} from '../../services/sso-config.js';
+import { createPkce, signSsoState, verifySsoState } from '../../services/sso-state.js';
+import { discover } from '../../services/oidc/discovery.js';
+import { buildAuthorizeUrl, exchangeAndFetchIdentity } from '../../services/oidc/oidc.js';
+import { resolveSsoLogin, SsoLoginError } from '../../services/sso-login.js';
+import { createSession } from '../../services/session.js';
+import type { AppEnv } from '../../lib/types.js';
+
+function webUrl(): string {
+  return (process.env.WEB_URL ?? 'http://localhost:5173').replace(/\/+$/, '');
+}
+
+/**
+ * Per-org enterprise SSO (OIDC) sign-in. **Plain** (non-OpenAPI) routes the web app
+ * drives with top-level navigation (`<a href>`), so they always redirect rather than
+ * return JSON — never called by the generated client. Soft-fails bounce back to
+ * `/login?ssoError=<reason>` (mirrors the social-login oauth.ts contract).
+ */
+export function registerSsoRoutes(app: OpenAPIHono<AppEnv>): void {
+  // Begin sign-in: resolve the org connection from the user's work-email domain,
+  // mint a PKCE-bearing state, and redirect to the IdP's consent screen.
+  app.get('/v1/auth/sso/start', async (c) => {
+    const next = safeNext(c.req.query('next'));
+    const fail = (reason: string) => c.redirect(`${webUrl()}/login?ssoError=${reason}`);
+    const domain =
+      emailDomain(c.req.query('email') ?? '') || normalizeDomain(c.req.query('domain') ?? '');
+    if (!domain) return fail('no_connection');
+
+    try {
+      const conn = await findActiveConnectionByDomain(domain);
+      if (!conn) return fail('no_connection');
+      const org = await db.query.orgs.findFirst({ where: eq(orgs.id, conn.orgId) });
+      // Pro gate (the feature is Pro-only, re-checked here at login, not just config).
+      if (!org || org.plan !== 'pro') return fail('sso_unavailable');
+
+      const discovery = await discover(conn.issuerUrl);
+      const { verifier, challenge } = createPkce();
+      const state = signSsoState({ connectionId: conn.id, next, verifier });
+      return c.redirect(buildAuthorizeUrl(discovery, clientConfigFor(conn), state, challenge));
+    } catch {
+      // Discovery/config failure → friendly notice rather than a raw error to a browser.
+      return fail('unavailable');
+    }
+  });
+
+  // IdP redirect target. Verify state, exchange the code, resolve + provision the user,
+  // set the session cookie, and bounce into the org they signed into.
+  app.get('/v1/auth/sso/callback', async (c) => {
+    const code = c.req.query('code');
+    const denied = c.req.query('error');
+    const fail = (reason: string) => c.redirect(`${webUrl()}/login?ssoError=${reason}`);
+
+    let state;
+    try {
+      state = verifySsoState(c.req.query('state') ?? '');
+    } catch {
+      return c.redirect(`${webUrl()}/login?ssoError=invalid`);
+    }
+    if (denied || !code) return fail('denied');
+
+    try {
+      const conn = await loadConnection(state.connectionId);
+      if (!conn) return fail('no_connection');
+      const org = await db.query.orgs.findFirst({ where: eq(orgs.id, conn.orgId) });
+      if (!org) return fail('no_connection');
+
+      const discovery = await discover(conn.issuerUrl);
+      const identity = await exchangeAndFetchIdentity(
+        discovery,
+        clientConfigFor(conn),
+        code,
+        state.verifier,
+      );
+      const user = await resolveSsoLogin(conn, org, identity);
+      await createSession(c, user.id);
+
+      // Land on the org they just signed into (the generic picker default) — an explicit
+      // deep-link `next` (from the auth gate) is honored instead.
+      const dest = state.next === '/orgs' ? `/orgs/${org.id}/projects` : state.next;
+      return c.redirect(`${webUrl()}${dest}`);
+    } catch (err) {
+      if (err instanceof SsoLoginError) return fail(err.reason);
+      Sentry.captureException(err);
+      console.error('[nijam] sso callback failed', err);
+      return fail('failed');
+    }
+  });
+}
