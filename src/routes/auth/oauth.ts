@@ -24,6 +24,7 @@ import {
   OAuthLinkError,
 } from '../../services/oauth-login.js';
 import { createSession } from '../../services/session.js';
+import { isSsoEnforced } from '../../services/sso-config.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import type { OAuthIdentity } from '../../services/oauth/types.js';
 import type { AppEnv } from '../../lib/types.js';
@@ -134,6 +135,17 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
         await linkProviderToUser(state.userId, identity);
         return c.redirect(
           `${webUrl()}${state.next}?connected=${providerParam}`,
+        );
+      }
+
+      // SSO is enforced for this email's organization — a social login isn't allowed for
+      // it. The provider already gave us a verified email on an enforced domain, so rather
+      // than dead-ending with an error, forward them straight into the SSO flow: one click
+      // on "Continue with Google/GitHub" still lands them signed in, via the IdP.
+      if (identity.email && (await isSsoEnforced(identity.email))) {
+        return c.redirect(
+          `/v1/auth/sso/start?email=${encodeURIComponent(identity.email)}` +
+            `&next=${encodeURIComponent(state.next)}`,
         );
       }
 
