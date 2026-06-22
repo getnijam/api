@@ -55,6 +55,30 @@ export function registerSsoRoutes(app: OpenAPIHono<AppEnv>): void {
     }
   });
 
+  // IdP-initiated launch: a per-org link (`/launch/<connectionId>`) an admin drops into
+  // their identity provider's app tile / dashboard (Okta initiate-login URI, Entra home-page
+  // URL, a Google launcher link, or a plain bookmark). The connection is in the URL, so it
+  // works regardless of whether the provider forwards `iss` and sidesteps providers with a
+  // shared issuer (Google). It just kicks off the same SP-initiated flow — the user is sent
+  // to their IdP (where they already have a session) and bounced back signed in.
+  app.get('/v1/auth/sso/launch/:connectionId', async (c) => {
+    const next = safeNext(c.req.query('next'));
+    const fail = (reason: string) => c.redirect(`${webUrl()}/login?ssoError=${reason}`);
+    try {
+      const conn = await loadConnection(c.req.param('connectionId'));
+      if (!conn || conn.status !== 'active') return fail('no_connection');
+      const org = await db.query.orgs.findFirst({ where: eq(orgs.id, conn.orgId) });
+      if (!org || org.plan !== 'pro') return fail('sso_unavailable');
+
+      const discovery = await discover(conn.issuerUrl);
+      const { verifier, challenge } = createPkce();
+      const state = signSsoState({ connectionId: conn.id, next, verifier });
+      return c.redirect(buildAuthorizeUrl(discovery, clientConfigFor(conn), state, challenge));
+    } catch {
+      return fail('unavailable');
+    }
+  });
+
   // IdP redirect target. Verify state, exchange the code, resolve + provision the user,
   // set the session cookie, and bounce into the org they signed into.
   app.get('/v1/auth/sso/callback', async (c) => {
