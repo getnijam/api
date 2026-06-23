@@ -13,7 +13,8 @@ import pino from 'pino';
 const LEVEL = process.env.LOG_LEVEL ?? 'info';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const OTLP_LOGS_ENDPOINT =
-  process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT ?? process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+  process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT ??
+  process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 
 function buildTransport(): ReturnType<typeof pino.transport> | undefined {
   const targets: pino.TransportTargetOptions[] = [];
@@ -30,7 +31,7 @@ function buildTransport(): ReturnType<typeof pino.transport> | undefined {
         },
         logRecordProcessorOptions: {
           recordProcessorType: 'batch',
-          exporterOptions: { protocol: 'http/protobuf' },
+          exporterOptions: { protocol: 'http/json' },
         },
       },
     });
@@ -41,7 +42,11 @@ function buildTransport(): ReturnType<typeof pino.transport> | undefined {
     targets.push({
       target: 'pino-pretty',
       level: LEVEL,
-      options: { colorize: true, translateTime: 'HH:MM:ss', ignore: 'pid,hostname,service,env' },
+      options: {
+        colorize: true,
+        translateTime: 'HH:MM:ss',
+        ignore: 'pid,hostname,service,env',
+      },
     });
   }
 
@@ -49,10 +54,15 @@ function buildTransport(): ReturnType<typeof pino.transport> | undefined {
 }
 
 function build(): pino.Logger {
-  const base = { service: 'nijam-api', env: process.env.NODE_ENV ?? 'development' };
+  const base = {
+    service: 'nijam-api',
+    env: process.env.NODE_ENV ?? 'development',
+  };
   const transport = buildTransport();
   // No transport (prod without OTLP configured) → plain JSON to stdout, still structured.
-  return transport ? pino({ level: LEVEL, base }, transport) : pino({ level: LEVEL, base });
+  return transport
+    ? pino({ level: LEVEL, base }, transport)
+    : pino({ level: LEVEL, base });
 }
 
 /** The root application logger. Prefer the per-request child via `c.get('log')` in handlers. */
