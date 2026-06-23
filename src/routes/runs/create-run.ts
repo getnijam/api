@@ -83,6 +83,16 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
     // in CI/terminal logs. WEB_URL is the same origin used for email/Slack links.
     const webBase = (process.env.WEB_URL ?? 'http://localhost:5173').replace(/\/+$/, '');
     const url = `${webBase}/orgs/${project.orgId}/projects/${project.id}/runs/${run.id}`;
+    c.get('log').info(
+      {
+        event: 'ingest.run.created',
+        orgId: project.orgId,
+        projectId: project.id,
+        runId: run.id,
+        created: Boolean(inserted),
+      },
+      inserted ? 'ingestion started — run created' : 'ingestion joined existing run (shard)',
+    );
     return c.json({ id: run.id, url }, 201);
   });
 }

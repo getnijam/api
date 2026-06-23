@@ -45,6 +45,7 @@ export function registerCompleteRun(app: OpenAPIHono<AppEnv>): void {
     if (!run) return c.json({ ok: true as const, completed: false }, 200);
 
     const { completed } = await completeRunFromExecutions(run, new Date());
+    c.get('log').info({ event: 'run.completed', runId: run.id, completed }, 'run completed');
     return c.json({ ok: true as const, completed }, 200);
   });
 }

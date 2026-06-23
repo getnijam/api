@@ -33,6 +33,10 @@ export function registerInstallOrgSlack(app: OpenAPIHono<AppEnv>): void {
     // The signed state binds this install to (org, user); the callback re-verifies
     // it and re-asserts admin before storing anything (the callback is unauthenticated).
     const url = buildInstallUrl(signState({ orgId, userId: user.id }));
+    c.get('log').info(
+      { event: 'integration.slack.install_started', orgId, userId: user.id },
+      'slack install started',
+    );
     return c.json({ url }, 200);
   });
 }

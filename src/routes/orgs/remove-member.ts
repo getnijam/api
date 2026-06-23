@@ -30,6 +30,7 @@ export function registerRemoveOrgMember(app: OpenAPIHono<AppEnv>): void {
     const requesterId = c.get('user').id;
     await assertOrgAdmin(requesterId, orgId); // 404 if not a member, 403 if not admin
     await removeMember(orgId, userId, requesterId);
+    c.get('log').info({ event: 'org.member.removed', orgId, userId: requesterId, memberId: userId }, 'organization member removed');
     return c.json({ ok: true }, 200);
   });
 }

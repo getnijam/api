@@ -74,6 +74,7 @@ export function registerUploadMyAvatar(app: OpenAPIHono<AppEnv>): void {
       .where(eq(users.id, userId))
       .returning();
 
+    c.get('log').info({ event: 'auth.avatar.updated', userId }, 'avatar updated');
     return c.json({ user: publicUser(user!) }, 200);
   });
 }

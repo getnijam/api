@@ -49,9 +49,18 @@ export function registerBillingWebhook(app: OpenAPIHono<AppEnv>): void {
             billingCycleStart: null,
             billingCycleEnd: null,
           });
+          c.get('log').info(
+            { event: 'billing.subscription.updated', orgId, status: 'revoked' },
+            'billing subscription revoked',
+          );
+          c.get('log').info(
+            { event: 'billing.plan.changed', orgId, plan: 'free' },
+            'billing plan changed',
+          );
         } else {
+          const plan = PRO_STATUSES.has(sub.status) ? 'pro' : 'free';
           await updateOrgBilling(orgId, {
-            plan: PRO_STATUSES.has(sub.status) ? 'pro' : 'free',
+            plan,
             billingStatus: sub.status,
             polarCustomerId: sub.customerId,
             polarSubscriptionId: sub.id,
@@ -59,8 +68,18 @@ export function registerBillingWebhook(app: OpenAPIHono<AppEnv>): void {
             billingCycleStart: toDate(sub.currentPeriodStart),
             billingCycleEnd: toDate(sub.currentPeriodEnd),
           });
+          c.get('log').info(
+            { event: 'billing.subscription.updated', orgId, status: sub.status },
+            'billing subscription updated',
+          );
+          c.get('log').info(
+            { event: 'billing.plan.changed', orgId, plan },
+            'billing plan changed',
+          );
         }
       }
+    } else {
+      c.get('log').debug({ event: 'billing.webhook.ignored', type: event.type }, 'billing webhook ignored');
     }
 
     // Always 2xx for a verified event (even unhandled types) so Polar stops retrying.

@@ -28,6 +28,7 @@ export function registerAcceptInvitation(app: OpenAPIHono<AppEnv>): void {
   app.openapi(acceptInvitationRoute, async (c) => {
     const { token } = c.req.valid('param');
     const result = await acceptInvite(token, c.get('user'));
+    c.get('log').info({ event: 'org.invitation.accepted', orgId: result.orgId, userId: c.get('user').id }, 'organization invitation accepted');
     return c.json(result, 200);
   });
 }

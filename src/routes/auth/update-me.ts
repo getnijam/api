@@ -32,6 +32,7 @@ export function registerUpdateMe(app: OpenAPIHono<AppEnv>): void {
       .set({ name: trimmed ? trimmed : null, updatedAt: new Date() })
       .where(eq(users.id, c.get('user').id))
       .returning();
+    c.get('log').info({ event: 'auth.profile.updated', userId: c.get('user').id }, 'profile updated');
     return c.json({ user: publicUser(user!) }, 200);
   });
 }

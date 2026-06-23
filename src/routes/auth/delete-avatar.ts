@@ -48,6 +48,7 @@ export function registerDeleteMyAvatar(app: OpenAPIHono<AppEnv>): void {
       .where(eq(users.id, current.id))
       .returning();
 
+    c.get('log').info({ event: 'auth.avatar.removed', userId: current.id }, 'avatar removed');
     return c.json({ user: publicUser(user!) }, 200);
   });
 }

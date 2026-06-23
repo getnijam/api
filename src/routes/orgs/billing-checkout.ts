@@ -30,6 +30,7 @@ export function registerCreateBillingCheckout(app: OpenAPIHono<AppEnv>): void {
     const user = c.get('user');
     await assertOrgAdmin(user.id, orgId); // 404 if not a member, 403 if not admin
     const url = await createCheckoutUrl(orgId, user.email);
+    c.get('log').info({ event: 'billing.checkout.started', orgId, userId: user.id }, 'billing checkout started');
     return c.json({ url }, 200);
   });
 }

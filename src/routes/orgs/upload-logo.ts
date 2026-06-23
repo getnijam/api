@@ -79,6 +79,7 @@ export function registerUploadOrgLogo(app: OpenAPIHono<AppEnv>): void {
       .where(eq(orgs.id, orgId))
       .returning();
 
+    c.get('log').info({ event: 'org.logo.updated', orgId, userId: c.get('user').id }, 'organization logo updated');
     return c.json(serializeOrg(org!, 'admin'), 200);
   });
 }

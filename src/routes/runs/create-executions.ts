@@ -47,6 +47,7 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
       return c.json(apiError('RUN_NOT_FOUND'), 404);
     }
 
+    let ingestedCount = 0;
     if (executions.length > 0) {
       // Plan enforcement: a Free org that's already at its monthly test limit
       // pauses ingestion (the batch that *crosses* the limit is allowed through,
@@ -81,6 +82,7 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
         )
         .onConflictDoNothing()
         .returning({ id: testExecutions.id });
+      ingestedCount = inserted.length;
 
       // Bill only newly-stored rows, so retried batches don't double-count. Credits
       // are framework-weighted: a Playwright test = 1 credit, a pytest/Vitest test =
@@ -117,6 +119,7 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
       .set({ updatedAt: new Date(), ...(hasFailure && !run.hadFailure ? { hadFailure: true } : {}) })
       .where(eq(runs.id, runId));
 
+    c.get('log').info({ event: 'ingest.executions', runId, count: ingestedCount }, 'executions ingested');
     return c.json({ ok: true as const }, 200);
   });
 }

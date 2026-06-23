@@ -50,6 +50,7 @@ export function registerEnableMyTotp(app: OpenAPIHono<AppEnv>): void {
       await tx.insert(userTotpBackupCodes).values(hashes.map((codeHash) => ({ userId: user.id, codeHash })));
     });
 
+    c.get('log').info({ event: 'auth.2fa.enabled', userId: user.id }, '2FA enabled');
     return c.json({ backupCodes: codes }, 200);
   });
 }

@@ -33,6 +33,7 @@ export function registerChangeOrgMemberRole(app: OpenAPIHono<AppEnv>): void {
     const { role } = c.req.valid('json');
     await assertOrgAdmin(c.get('user').id, orgId); // 404 if not a member, 403 if not admin
     await changeMemberRole(orgId, userId, role);
+    c.get('log').info({ event: 'org.member.role_changed', orgId, userId: c.get('user').id, memberId: userId, role }, 'organization member role changed');
     return c.json({ ok: true }, 200);
   });
 }

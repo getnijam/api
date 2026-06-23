@@ -58,6 +58,7 @@ export function registerDeleteRun(app: OpenAPIHono<AppEnv>): void {
 
     // executions → attachments, plus spec_sources, cascade via their FKs.
     await db.delete(runs).where(eq(runs.id, id));
+    c.get('log').info({ event: 'run.deleted', runId: id, userId: c.get('user').id }, 'run deleted');
     return c.json({ ok: true as const }, 200);
   });
 }

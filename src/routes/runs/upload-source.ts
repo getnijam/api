@@ -41,6 +41,7 @@ export function registerUploadRunSource(app: OpenAPIHono<AppEnv>): void {
       .values({ runId, file, content, sizeBytes: Buffer.byteLength(content, 'utf8') })
       .onConflictDoNothing({ target: [specSources.runId, specSources.file] });
 
+    c.get('log').info({ event: 'ingest.source', runId }, 'spec source stored');
     return c.json({ ok: true as const }, 200);
   });
 }

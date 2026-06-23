@@ -31,6 +31,7 @@ export function registerCreateOrg(app: OpenAPIHono<AppEnv>): void {
       contactEmail: blankToNull(body.contactEmail),
     });
     // The creator is seeded as admin (services/org.ts).
+    c.get('log').info({ event: 'org.created', orgId: org.id, userId: c.get('user').id }, 'organization created');
     return c.json(serializeOrg(org, 'admin'), 201);
   });
 }

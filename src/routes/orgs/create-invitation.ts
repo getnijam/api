@@ -35,6 +35,7 @@ export function registerCreateOrgInvitation(app: OpenAPIHono<AppEnv>): void {
     const userId = c.get('user').id;
     await assertOrgAdmin(userId, orgId); // 404 if not a member, 403 if not admin
     const invite = await inviteToOrg(orgId, email, userId, role);
+    c.get('log').info({ event: 'org.invitation.created', orgId, role, userId }, 'organization invitation created');
     return c.json(serializeInvitation(invite), 201);
   });
 }

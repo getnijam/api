@@ -38,6 +38,10 @@ export function registerLogin2fa(app: OpenAPIHono<AppEnv>): void {
     // A wrong code leaves the challenge alive (retry without re-entering the password);
     // only a correct code consumes it and mints the session.
     if (!(await verifyActiveSecondFactor(challenge.userId, code))) {
+      c.get('log').info(
+        { event: 'auth.login.2fa.failed', reason: 'invalid_code' },
+        'login 2FA failed — invalid code',
+      );
       return c.json(apiError('INVALID_TOTP_CODE', { field: 'code' }), 400);
     }
 
@@ -46,6 +50,10 @@ export function registerLogin2fa(app: OpenAPIHono<AppEnv>): void {
 
     await deleteTwoFactorChallenge(challenge.id);
     await createSession(c, user.id);
+    c.get('log').info(
+      { event: 'auth.login.success', method: 'password', userId: user.id },
+      'login success',
+    );
     return c.json({ user: publicUser(user) }, 200);
   });
 }

@@ -44,6 +44,10 @@ export function registerCreateProject(app: OpenAPIHono<AppEnv>): void {
       })
       .returning();
 
+    c.get('log').info(
+      { event: 'project.created', projectId: project!.id, orgId, userId: c.get('user').id },
+      'project created',
+    );
     return c.json(serializeProject(project!), 201);
   });
 }

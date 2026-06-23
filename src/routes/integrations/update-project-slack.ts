@@ -59,6 +59,10 @@ export function registerUpdateProjectSlack(app: OpenAPIHono<AppEnv>): void {
       getProjectSetting(projectId),
       getOrgIntegration(project.orgId),
     ]);
+    c.get('log').info(
+      { event: 'integration.project.slack.updated', projectId, userId: c.get('user').id },
+      'project slack settings updated',
+    );
     return c.json(serializeProjectSlack(setting, integration), 200);
   });
 }

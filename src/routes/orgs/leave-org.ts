@@ -24,7 +24,9 @@ const leaveOrgRoute = createRoute({
 
 export function registerLeaveOrg(app: OpenAPIHono<AppEnv>): void {
   app.openapi(leaveOrgRoute, async (c) => {
-    await leaveOrg(c.req.valid('param').orgId, c.get('user').id);
+    const { orgId } = c.req.valid('param');
+    await leaveOrg(orgId, c.get('user').id);
+    c.get('log').info({ event: 'org.member.left', orgId, userId: c.get('user').id }, 'organization member left');
     return c.json({ ok: true }, 200);
   });
 }

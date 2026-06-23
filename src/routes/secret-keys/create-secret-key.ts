@@ -54,6 +54,16 @@ export function registerCreateSecretKey(app: OpenAPIHono<AppEnv>): void {
       createdByUserId: c.get('user').id,
     });
 
+    c.get('log').info(
+      {
+        event: 'key.created',
+        keyId: key.id,
+        kind: body.kind,
+        ...(project ? { projectId: project.id } : { orgId }),
+        userId: c.get('user').id,
+      },
+      'secret key created',
+    );
     return c.json({ ...serializeSecretKey(key, project), token }, 201);
   });
 }

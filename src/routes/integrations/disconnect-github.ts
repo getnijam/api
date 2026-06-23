@@ -32,6 +32,10 @@ export function registerDisconnectOrgGithub(app: OpenAPIHono<AppEnv>): void {
     // We only drop our record — the GitHub App stays installed until the user removes
     // it from their GitHub org/repo settings (we can't uninstall on their behalf).
     await db.delete(githubInstallations).where(eq(githubInstallations.orgId, orgId));
+    c.get('log').info(
+      { event: 'integration.github.disconnected', orgId, userId: c.get('user').id },
+      'github disconnected',
+    );
     return c.json({ ok: true as const }, 200);
   });
 }

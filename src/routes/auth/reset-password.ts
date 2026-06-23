@@ -57,6 +57,7 @@ export function registerResetPassword(app: OpenAPIHono<AppEnv>): void {
       await tx.delete(sessions).where(eq(sessions.userId, record.userId));
     });
 
+    c.get('log').info({ event: 'auth.password.reset', userId: record.userId }, 'password reset via token');
     return c.json({ reset: true as const }, 200);
   });
 }

@@ -49,6 +49,7 @@ export function registerDeleteOrgLogo(app: OpenAPIHono<AppEnv>): void {
       .where(eq(orgs.id, orgId))
       .returning();
 
+    c.get('log').info({ event: 'org.logo.removed', orgId, userId: c.get('user').id }, 'organization logo removed');
     return c.json(serializeOrg(updated!, 'admin'), 200);
   });
 }

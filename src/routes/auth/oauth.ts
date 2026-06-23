@@ -143,6 +143,10 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
       // than dead-ending with an error, forward them straight into the SSO flow: one click
       // on "Continue with Google/GitHub" still lands them signed in, via the IdP.
       if (identity.email && (await isSsoEnforced(identity.email))) {
+        c.get('log').info(
+          { event: 'auth.login.redirect_sso', method: providerParam, reason: 'sso_enforced' },
+          'social login forwarded to SSO (enforced)',
+        );
         return c.redirect(
           `/v1/auth/sso/start?email=${encodeURIComponent(identity.email)}` +
             `&next=${encodeURIComponent(state.next)}`,
@@ -151,6 +155,10 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
 
       const user = await resolveOAuthLogin(identity);
       await createSession(c, user.id);
+      c.get('log').info(
+        { event: 'auth.login.success', method: providerParam, userId: user.id },
+        'social login success',
+      );
       // Land returning users on their last-opened org. Only when `next` is the generic
       // picker default — an explicit deep-link `next` (from the auth gate) is honored.
       const dest =
@@ -159,10 +167,15 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
           : state.next;
       return c.redirect(`${webUrl()}${dest}`);
     } catch (err) {
-      if (err instanceof OAuthLoginError || err instanceof OAuthLinkError)
+      if (err instanceof OAuthLoginError || err instanceof OAuthLinkError) {
+        c.get('log').info(
+          { event: 'auth.login.failed', method: providerParam, reason: err.reason },
+          'social login failed',
+        );
         return fail(err.reason);
+      }
       Sentry.captureException(err);
-      console.error('[nijam] oauth callback failed', err);
+      c.get('log').error({ event: 'auth.oauth.error', method: providerParam, err }, 'oauth callback failed');
       return fail('failed');
     }
   });

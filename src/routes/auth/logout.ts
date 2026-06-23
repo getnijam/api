@@ -26,6 +26,7 @@ export function registerLogout(app: OpenAPIHono<AppEnv>): void {
   app.openapi(logoutRoute, async (c) => {
     await db.delete(sessions).where(eq(sessions.id, c.get('session').id));
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
+    c.get('log').info({ event: 'auth.logout', userId: c.get('user').id }, 'logout');
     return c.body(null, 204);
   });
 }

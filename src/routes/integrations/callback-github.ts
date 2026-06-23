@@ -76,6 +76,10 @@ export function registerGithubCallback(app: OpenAPIHono<AppEnv>): void {
           },
         });
 
+      c.get('log').info(
+        { event: 'integration.github.connected', orgId },
+        'github connected',
+      );
       return back('connected=1');
     } catch (err) {
       Sentry.captureException(err);

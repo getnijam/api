@@ -60,7 +60,8 @@ export function registerFinalizeRun(app: OpenAPIHono<AppEnv>): void {
 
     // All shards in (or a non-sharded run): finalize from the streamed executions
     // (atomic claim → terminal status + exactly-once Slack notification).
-    await completeRunFromExecutions(run, new Date(finishedAt));
+    const { completed } = await completeRunFromExecutions(run, new Date(finishedAt));
+    c.get('log').info({ event: 'run.finalized', runId: run.id, completed }, 'run finalized');
     return c.json({ ok: true as const }, 200);
   });
 }

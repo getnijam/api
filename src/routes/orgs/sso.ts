@@ -81,6 +81,7 @@ export function registerSsoSettingsRoutes(app: OpenAPIHono<AppEnv>): void {
       await assertOrgAdmin(c.get('user').id, orgId);
       await assertProOrg(orgId);
       const settings = await upsertConnection(orgId, c.get('user').id, c.req.valid('json'));
+      c.get('log').info({ event: 'sso.connection.saved', orgId, userId: c.get('user').id }, 'sso connection saved');
       return c.json(serializeSsoSettings(settings), 200);
     },
   );
@@ -101,6 +102,7 @@ export function registerSsoSettingsRoutes(app: OpenAPIHono<AppEnv>): void {
       const { orgId } = c.req.valid('param');
       await assertOrgAdmin(c.get('user').id, orgId);
       await deleteConnection(orgId);
+      c.get('log').info({ event: 'sso.connection.deleted', orgId, userId: c.get('user').id }, 'sso connection deleted');
       return c.body(null, 204);
     },
   );
@@ -124,7 +126,10 @@ export function registerSsoSettingsRoutes(app: OpenAPIHono<AppEnv>): void {
       const { orgId } = c.req.valid('param');
       await assertOrgAdmin(c.get('user').id, orgId);
       await assertProOrg(orgId);
-      const settings = await addDomain(orgId, c.req.valid('json').domain);
+      const added = c.req.valid('json').domain.trim().toLowerCase();
+      const settings = await addDomain(orgId, added);
+      const domainId = settings.domains.find((d) => d.domain === added)?.id;
+      c.get('log').info({ event: 'sso.domain.added', orgId, userId: c.get('user').id, domainId }, 'sso domain added');
       return c.json(serializeSsoSettings(settings), 200);
     },
   );
@@ -145,6 +150,7 @@ export function registerSsoSettingsRoutes(app: OpenAPIHono<AppEnv>): void {
       const { orgId, domainId } = c.req.valid('param');
       await assertOrgAdmin(c.get('user').id, orgId);
       const settings = await verifyDomain(orgId, domainId);
+      c.get('log').info({ event: 'sso.domain.verified', orgId, userId: c.get('user').id, domainId }, 'sso domain verified');
       return c.json(serializeSsoSettings(settings), 200);
     },
   );
@@ -165,6 +171,7 @@ export function registerSsoSettingsRoutes(app: OpenAPIHono<AppEnv>): void {
       const { orgId, domainId } = c.req.valid('param');
       await assertOrgAdmin(c.get('user').id, orgId);
       const settings = await removeDomain(orgId, domainId);
+      c.get('log').info({ event: 'sso.domain.removed', orgId, userId: c.get('user').id, domainId }, 'sso domain removed');
       return c.json(serializeSsoSettings(settings), 200);
     },
   );

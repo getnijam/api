@@ -41,6 +41,7 @@ export function registerDisableMyTotp(app: OpenAPIHono<AppEnv>): void {
       await tx.delete(userTotpBackupCodes).where(eq(userTotpBackupCodes.userId, user.id));
     });
 
+    c.get('log').info({ event: 'auth.2fa.disabled', userId: user.id }, '2FA disabled');
     return c.json({ ok: true as const }, 200);
   });
 }

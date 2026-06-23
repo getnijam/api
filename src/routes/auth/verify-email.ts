@@ -51,6 +51,7 @@ export function registerVerifyEmail(app: OpenAPIHono<AppEnv>): void {
         .where(eq(users.id, record.userId));
     });
 
+    c.get('log').info({ event: 'auth.email.verified', userId: record.userId }, 'email verified');
     return c.json({ verified: true as const }, 200);
   });
 }

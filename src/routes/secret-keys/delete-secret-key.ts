@@ -45,6 +45,7 @@ export function registerDeleteSecretKey(app: OpenAPIHono<AppEnv>): void {
       .returning({ id: secretKeys.id });
     if (deleted.length === 0) return c.json(apiError('SECRET_KEY_NOT_FOUND'), 404);
 
+    c.get('log').info({ event: 'key.revoked', keyId, userId }, 'secret key revoked');
     return c.json({ ok: true as const }, 200);
   });
 }

@@ -46,6 +46,7 @@ export function registerUpdateOrg(app: OpenAPIHono<AppEnv>): void {
       .where(eq(orgs.id, orgId))
       .returning();
 
+    c.get('log').info({ event: 'org.updated', orgId, userId: c.get('user').id }, 'organization updated');
     return c.json(serializeOrg(org!, 'admin'), 200);
   });
 }

@@ -67,6 +67,10 @@ export function registerTestOrgSlack(app: OpenAPIHono<AppEnv>): void {
       ],
     });
 
+    c.get('log').info(
+      { event: 'integration.slack.test_sent', orgId, userId: c.get('user').id },
+      'slack test message sent',
+    );
     return c.json({ ok: true as const }, 200);
   });
 }

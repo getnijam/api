@@ -59,6 +59,7 @@ export function registerUpdateProject(app: OpenAPIHono<AppEnv>): void {
       .where(eq(runs.projectId, id))
       .orderBy(desc(runs.startedAt));
 
+    c.get('log').info({ event: 'project.updated', projectId: id, userId: c.get('user').id }, 'project updated');
     return c.json(serializeProject(project!, buildProjectRollup(runRows, runRows.length)), 200);
   });
 }

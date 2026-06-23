@@ -37,6 +37,7 @@ export function registerResendVerification(app: OpenAPIHono<AppEnv>): void {
           ),
         );
       await issueVerificationToken(user.id, user.email);
+      c.get('log').info({ event: 'auth.email.verification_resent' }, 'verification email resent');
     }
 
     return c.body(null, 204);

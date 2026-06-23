@@ -3,11 +3,12 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { cors } from 'hono/cors';
-import { logger } from 'hono/logger';
 import { apiReference } from '@scalar/hono-api-reference';
 import * as Sentry from '@sentry/node';
 import { apiError, HttpError } from './lib/errors.js';
 import { resolveCorsOrigin } from './lib/origins.js';
+import { log } from './lib/logger.js';
+import { requestLog } from './middleware/request-log.js';
 import type { AppEnv } from './lib/types.js';
 import {
   signupLimit,
@@ -42,7 +43,6 @@ const app = new OpenAPIHono<AppEnv>({
   },
 });
 
-app.use('*', logger());
 app.use(
   '*',
   cors({
@@ -50,6 +50,8 @@ app.use(
     credentials: true,
   }),
 );
+// Structured per-request logging (replaces hono/logger) → stdout + Better Stack (OTLP).
+app.use('*', requestLog);
 
 // Rate limiters — applied before the route handlers they guard.
 app.use('/v1/auth/signup', signupLimit);
@@ -99,7 +101,10 @@ app.onError((err, c) => {
       if (user) scope.setUser({ id: user.id, email: user.email });
       return scope;
     });
-    console.error('[nijam] unhandled error:', err);
+    (c.get('log') ?? log).error(
+      { event: 'http.error', method: c.req.method, path: c.req.path, err },
+      'unhandled error',
+    );
     return c.json(apiError('INTERNAL_ERROR'), 500);
   }
   return c.json(err.toEnvelope(), err.status);
@@ -107,7 +112,7 @@ app.onError((err, c) => {
 
 const port = Number(process.env.PORT ?? 8787);
 const server = serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`[nijam] api listening on http://localhost:${info.port}`);
+  log.info({ event: 'server.start', port: info.port }, `api listening on :${info.port}`);
 });
 
 // Periodically mark abandoned runs (idle >1h) as 'canceled' so they don't sit on

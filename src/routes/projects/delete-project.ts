@@ -61,6 +61,7 @@ export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
 
     // Runs → executions → attachments → spec_sources cascade via their FKs.
     await db.delete(projects).where(eq(projects.id, id));
+    c.get('log').info({ event: 'project.deleted', projectId: id, userId: c.get('user').id }, 'project deleted');
     return c.json({ ok: true as const }, 200);
   });
 }

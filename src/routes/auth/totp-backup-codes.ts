@@ -41,6 +41,7 @@ export function registerRegenerateMyBackupCodes(app: OpenAPIHono<AppEnv>): void 
       await tx.insert(userTotpBackupCodes).values(hashes.map((codeHash) => ({ userId: user.id, codeHash })));
     });
 
+    c.get('log').info({ event: 'auth.2fa.backup_codes_regenerated', userId: user.id }, '2FA backup codes regenerated');
     return c.json({ backupCodes: codes }, 200);
   });
 }

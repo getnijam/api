@@ -41,6 +41,7 @@ export function registerDeleteMe(app: OpenAPIHono<AppEnv>): void {
     await deleteAccount(user.id);
 
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
+    c.get('log').info({ event: 'auth.account.deleted', userId: user.id }, 'account deleted');
     return c.json({ ok: true as const }, 200);
   });
 }

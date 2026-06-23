@@ -114,6 +114,7 @@ export function registerUploadArtifact(app: OpenAPIHono<AppEnv>): void {
       name: kind,
     });
 
+    c.get('log').info({ event: 'ingest.artifact', runId, executionId: eid, kind }, 'artifact stored');
     return c.json({ id: attachmentId, kind, sizeBytes: total }, 200);
   });
 }

@@ -28,6 +28,7 @@ export function registerRevokeOrgInvitation(app: OpenAPIHono<AppEnv>): void {
     const { orgId, invitationId } = c.req.valid('param');
     await assertOrgAdmin(c.get('user').id, orgId); // 404 if not a member, 403 if not admin
     await revokeInvite(orgId, invitationId);
+    c.get('log').info({ event: 'org.invitation.revoked', orgId, invitationId, userId: c.get('user').id }, 'organization invitation revoked');
     return c.json({ ok: true }, 200);
   });
 }

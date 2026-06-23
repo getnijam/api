@@ -69,6 +69,10 @@ export function registerSlackCallback(app: OpenAPIHono<AppEnv>): void {
           },
         });
 
+      c.get('log').info(
+        { event: 'integration.slack.connected', orgId },
+        'slack connected',
+      );
       return back('connected=1');
     } catch (err) {
       Sentry.captureException(err);

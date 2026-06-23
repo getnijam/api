@@ -35,6 +35,7 @@ export function registerSetupMyTotp(app: OpenAPIHono<AppEnv>): void {
     await db.delete(userTotpSecrets).where(eq(userTotpSecrets.userId, user.id));
     await db.insert(userTotpSecrets).values({ userId: user.id, secret: encryptSecret(secret) });
 
+    c.get('log').info({ event: 'auth.2fa.setup_started', userId: user.id }, '2FA setup started');
     return c.json({ otpauthUri: otpauthUri(user.email, secret), secret }, 200);
   });
 }

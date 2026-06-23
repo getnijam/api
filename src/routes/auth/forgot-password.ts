@@ -30,6 +30,7 @@ export function registerForgotPassword(app: OpenAPIHono<AppEnv>): void {
       await issuePasswordResetToken(user.id, user.email);
     }
 
+    c.get('log').info({ event: 'auth.password.reset_requested' }, 'password reset requested');
     return c.body(null, 204);
   });
 }

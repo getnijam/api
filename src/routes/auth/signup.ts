@@ -44,6 +44,7 @@ export function registerSignup(app: OpenAPIHono<AppEnv>): void {
 
     await issueVerificationToken(user!.id, user!.email);
 
+    c.get('log').info({ event: 'auth.signup', method: 'password', userId: user!.id }, 'signup');
     return c.json({ user: { id: user!.id, email: user!.email } }, 201);
   });
 }

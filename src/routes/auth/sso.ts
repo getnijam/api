@@ -109,15 +109,25 @@ export function registerSsoRoutes(app: OpenAPIHono<AppEnv>): void {
       );
       const user = await resolveSsoLogin(conn, org, identity);
       await createSession(c, user.id);
+      c.get('log').info(
+        { event: 'auth.login.success', method: 'sso', userId: user.id, orgId: org.id },
+        'SSO login success',
+      );
 
       // Land on the org they just signed into (the generic picker default) — an explicit
       // deep-link `next` (from the auth gate) is honored instead.
       const dest = state.next === '/orgs' ? `/orgs/${org.id}/projects` : state.next;
       return c.redirect(`${webUrl()}${dest}`);
     } catch (err) {
-      if (err instanceof SsoLoginError) return fail(err.reason);
+      if (err instanceof SsoLoginError) {
+        c.get('log').info(
+          { event: 'auth.login.failed', method: 'sso', reason: err.reason },
+          'SSO login failed',
+        );
+        return fail(err.reason);
+      }
       Sentry.captureException(err);
-      console.error('[nijam] sso callback failed', err);
+      c.get('log').error({ event: 'auth.sso.error', err }, 'sso callback failed');
       return fail('failed');
     }
   });

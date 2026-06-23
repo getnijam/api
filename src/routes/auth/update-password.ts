@@ -43,6 +43,7 @@ export function registerUpdatePassword(app: OpenAPIHono<AppEnv>): void {
     // Signs out every OTHER session (keep the one making the change).
     await db.delete(sessions).where(and(eq(sessions.userId, user.id), ne(sessions.id, session.id)));
 
+    c.get('log').info({ event: 'auth.password.changed', userId: user.id }, 'password changed');
     return c.json({ ok: true as const }, 200);
   });
 }

@@ -29,6 +29,7 @@ export function registerCreateBillingPortal(app: OpenAPIHono<AppEnv>): void {
     const { orgId } = c.req.valid('param');
     await assertOrgAdmin(c.get('user').id, orgId); // 404 if not a member, 403 if not admin
     const url = await createPortalUrl(orgId);
+    c.get('log').info({ event: 'billing.portal.opened', orgId, userId: c.get('user').id }, 'billing portal opened');
     return c.json({ url }, 200);
   });
 }

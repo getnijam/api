@@ -39,6 +39,10 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
     // they must go through the IdP. (Domain-level fact, already exposed by discovery, so
     // returning it doesn't leak account existence.)
     if (await isSsoEnforced(email)) {
+      c.get('log').info(
+        { event: 'auth.login.blocked', method: 'password', reason: 'sso_enforced' },
+        'login blocked — organization requires SSO',
+      );
       return c.json(apiError('SSO_ENFORCED'), 403);
     }
 
@@ -56,11 +60,19 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
     }
 
     if (!user || !ok) {
+      c.get('log').info(
+        { event: 'auth.login.failed', method: 'password', reason: 'invalid_credentials' },
+        'login failed — invalid credentials',
+      );
       return c.json(apiError('INVALID_CREDENTIALS'), 401);
     }
 
     if (!user.emailVerifiedAt) {
       await issueVerificationToken(user.id, user.email);
+      c.get('log').info(
+        { event: 'auth.login.failed', method: 'password', reason: 'email_not_verified', userId: user.id },
+        'login failed — email not verified',
+      );
       return c.json(apiError('EMAIL_NOT_VERIFIED'), 401);
     }
 
@@ -68,10 +80,18 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
     // challenge. The client completes sign-in via POST /v1/auth/login/2fa.
     if (user.totpEnabledAt) {
       const challengeToken = await createTwoFactorChallenge(user.id);
+      c.get('log').info(
+        { event: 'auth.login.2fa_required', method: 'password', userId: user.id },
+        'login — 2FA challenge issued',
+      );
       return c.json({ twoFactorRequired: true as const, challengeToken }, 200);
     }
 
     await createSession(c, user.id);
+    c.get('log').info(
+      { event: 'auth.login.success', method: 'password', userId: user.id },
+      'login success',
+    );
     return c.json({ user: publicUser(user) }, 200);
   });
 }

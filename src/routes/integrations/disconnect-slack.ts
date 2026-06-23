@@ -44,6 +44,10 @@ export function registerDisconnectOrgSlack(app: OpenAPIHono<AppEnv>): void {
       }
       await db.delete(slackIntegrations).where(eq(slackIntegrations.orgId, orgId));
     }
+    c.get('log').info(
+      { event: 'integration.slack.disconnected', orgId, userId: c.get('user').id },
+      'slack disconnected',
+    );
     return c.json({ ok: true as const }, 200);
   });
 }

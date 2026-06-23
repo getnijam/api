@@ -60,6 +60,10 @@ export function registerUpdateProjectGithub(app: OpenAPIHono<AppEnv>): void {
       getProjectGithubSetting(projectId),
       getOrgInstallation(project.orgId),
     ]);
+    c.get('log').info(
+      { event: 'integration.project.github.updated', projectId, userId: c.get('user').id },
+      'project github settings updated',
+    );
     return c.json(serializeProjectGitHub(setting, installation), 200);
   });
 }

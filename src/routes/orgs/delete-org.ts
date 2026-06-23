@@ -54,6 +54,7 @@ export function registerDeleteOrg(app: OpenAPIHono<AppEnv>): void {
 
     // org_members, org_invitations, org_usage_periods cascade via their FKs.
     await db.delete(orgs).where(eq(orgs.id, orgId));
+    c.get('log').info({ event: 'org.deleted', orgId, userId: c.get('user').id }, 'organization deleted');
     return c.json({ ok: true }, 200);
   });
 }

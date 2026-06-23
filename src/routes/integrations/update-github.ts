@@ -49,6 +49,10 @@ export function registerUpdateOrgGithub(app: OpenAPIHono<AppEnv>): void {
       .where(eq(githubInstallations.orgId, orgId))
       .returning();
 
+    c.get('log').info(
+      { event: 'integration.github.updated', orgId, userId: c.get('user').id },
+      'github settings updated',
+    );
     return c.json(serializeGitHubStatus(updated!, githubConfigured(), true), 200);
   });
 }

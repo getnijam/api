@@ -33,6 +33,10 @@ export function registerInstallOrgGithub(app: OpenAPIHono<AppEnv>): void {
     // The signed state binds this install to (org, user); the setup callback
     // re-verifies it and re-asserts admin before storing (the callback is unauthenticated).
     const url = buildInstallUrl(signState({ orgId, userId: user.id }));
+    c.get('log').info(
+      { event: 'integration.github.install_started', orgId, userId: user.id },
+      'github install started',
+    );
     return c.json({ url }, 200);
   });
 }

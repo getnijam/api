@@ -55,6 +55,10 @@ export function registerUpdateOrgSlack(app: OpenAPIHono<AppEnv>): void {
       .returning();
 
     // Caller is asserted admin above, so surface the full status (incl. lastError).
+    c.get('log').info(
+      { event: 'integration.slack.updated', orgId, userId: c.get('user').id },
+      'slack settings updated',
+    );
     return c.json(serializeSlackStatus(updated!, slackConfigured(), true), 200);
   });
 }

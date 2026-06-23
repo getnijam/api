@@ -70,6 +70,7 @@ export function registerOAuthAccounts(app: OpenAPIHono<AppEnv>): void {
     await db
       .delete(oauthAccounts)
       .where(and(eq(oauthAccounts.userId, user.id), eq(oauthAccounts.provider, provider)));
+    c.get('log').info({ event: 'auth.oauth.unlinked', userId: user.id, provider }, 'oauth account unlinked');
     return c.json({ ok: true as const }, 200);
   });
 }
