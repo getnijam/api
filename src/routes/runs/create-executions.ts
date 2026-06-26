@@ -109,7 +109,7 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
     }
 
     // Record activity (keeps the run "fresh" so the stale-run reaper leaves it alone)
-    // and flag the first failure — a still-running run then shows "Failing" instead of
+    // and flag the first failure, a still-running run then shows "Failing" instead of
     // blue "Running". hadFailure is sticky until the run reaches a terminal status.
     const hasFailure = executions.some(
       (e) => e.status === 'failed' || e.status === 'timedOut' || e.status === 'interrupted',

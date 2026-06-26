@@ -32,7 +32,7 @@ export async function sendVerificationEmail(
     `,
   });
 
-  // Resend returns errors in the response body rather than throwing — surface
+  // Resend returns errors in the response body rather than throwing, surface
   // them so a failed send never silently passes (which would 201 with no email).
   if (error) {
     throw new Error(
@@ -92,7 +92,7 @@ export async function sendPasswordResetEmail(email: string, rawToken: string): P
         </p>
         <p style="margin: 0 0 8px; color: #666; font-size: 13px;">Or paste this link into your browser:</p>
         <p style="margin: 0 0 24px; color: #666; font-size: 13px; word-break: break-all;">${url}</p>
-        <p style="margin: 0; color: #999; font-size: 12px;">This link expires in 1 hour. If you didn't request a password reset, you can safely ignore this email — your password won't change.</p>
+        <p style="margin: 0; color: #999; font-size: 12px;">This link expires in 1 hour. If you didn't request a password reset, you can safely ignore this email, your password won't change.</p>
       </div>
     `,
   });

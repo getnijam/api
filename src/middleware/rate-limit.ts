@@ -36,7 +36,7 @@ export const forgotPasswordLimit = rateLimiter({
   handler: limited(),
 });
 
-// Slack "send test message" — admin-only, but each call posts to Slack, so cap it.
+// Slack "send test message", admin-only, but each call posts to Slack, so cap it.
 export const slackTestLimit = rateLimiter({
   windowMs: 60 * 1000, // 1 minute
   limit: 5,

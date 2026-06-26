@@ -6,7 +6,7 @@ import { safeNext } from './oauth-state.js';
 // the IdP and the browser, so unlike the social-login HMAC state we **encrypt** it
 // (AES-256-GCM via lib/crypto, keyed by SECRET_ENCRYPTION_KEY): it must stay
 // confidential because it carries the PKCE `code_verifier`. GCM also authenticates it,
-// so a forged/tampered state fails to decrypt. Stateless — nothing stored server-side.
+// so a forged/tampered state fails to decrypt. Stateless, nothing stored server-side.
 
 const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes to complete the consent dance
 
@@ -15,7 +15,7 @@ export interface SsoState {
   connectionId: string;
   /** Same-origin relative path to land on afterwards (validated by safeNext). */
   next: string;
-  /** PKCE code_verifier — replayed at the token exchange. Kept secret via encryption. */
+  /** PKCE code_verifier, replayed at the token exchange. Kept secret via encryption. */
   verifier: string;
 }
 

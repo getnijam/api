@@ -10,7 +10,7 @@ import { listUserOrgs } from '../../services/org.js';
 import type { AppEnv } from '../../lib/types.js';
 
 /**
- * Lean project shape for integrations (no stats/chart rollup — this is the
+ * Lean project shape for integrations (no stats/chart rollup, this is the
  * "what can this credential see" bootstrap call, e.g. the MCP server's
  * get_projects tool resolves "my project" into an id with it).
  */

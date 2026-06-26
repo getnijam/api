@@ -1,7 +1,7 @@
 import { getGoogleOAuthConfig } from '../oauth-config.js';
 import { OAUTH_TIMEOUT_MS, type OAuthIdentity } from './types.js';
 
-// Google OAuth (OIDC) on global `fetch` — no SDK. We exchange the code for an
+// Google OAuth (OIDC) on global `fetch`, no SDK. We exchange the code for an
 // access token, then read the verified profile from the OIDC userinfo endpoint
 // (so we never have to parse/verify a JWT id_token ourselves).
 

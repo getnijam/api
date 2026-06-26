@@ -1,7 +1,7 @@
 import { getGitHubOAuthConfig } from '../oauth-config.js';
 import { OAUTH_TIMEOUT_MS, type OAuthIdentity } from './types.js';
 
-// GitHub OAuth on global `fetch` — no SDK. GitHub isn't OIDC, so after the token
+// GitHub OAuth on global `fetch`, no SDK. GitHub isn't OIDC, so after the token
 // exchange we read the profile from /user and the email from /user/emails, picking
 // the primary *verified* address (the `user:email` scope is required for the latter).
 

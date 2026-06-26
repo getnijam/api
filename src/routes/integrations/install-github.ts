@@ -13,7 +13,7 @@ const route = createRoute({
   path: '/v1/orgs/{orgId}/integrations/github/install',
   operationId: 'installOrgGithub',
   tags: ['integrations'],
-  summary: 'Begin GitHub App install — returns the URL to redirect the admin to',
+  summary: 'Begin GitHub App install, returns the URL to redirect the admin to',
   middleware: [requireAuth] as const,
   request: { params: z.object({ orgId: z.string().uuid() }) },
   responses: {

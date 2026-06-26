@@ -1,7 +1,7 @@
 /**
  * Framework-weighted billing credits.
  *
- * Pricing is in *credits* — 1 credit = $0.001. A Playwright test costs 1 credit;
+ * Pricing is in *credits*, 1 credit = $0.001. A Playwright test costs 1 credit;
  * pytest/Vitest tests cost 0.01 credit each (1 credit = 100 of them), since they
  * are far more numerous and cheaper to produce than Playwright E2E tests.
  *

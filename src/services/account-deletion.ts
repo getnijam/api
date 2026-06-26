@@ -11,7 +11,7 @@ export type BlockingOrg = { id: string; name: string; memberCount: number; proje
 export type DeletableOrg = { id: string; name: string; projectCount: number };
 
 export type DeletionAssessment = {
-  /** True when no `blockingOrgs` remain — the account can be deleted right now. */
+  /** True when no `blockingOrgs` remain, the account can be deleted right now. */
   canDelete: boolean;
   blockingOrgs: BlockingOrg[];
   orgsToDelete: DeletableOrg[];
@@ -19,9 +19,9 @@ export type DeletionAssessment = {
 
 /**
  * Work out what deleting this user's account would do to their orgs:
- *  - **orgsToDelete** — orgs whose only member is the user; these cascade-delete with
+ *  - **orgsToDelete**, orgs whose only member is the user; these cascade-delete with
  *    the account (projects/runs included). Listed with project counts for the warning.
- *  - **blockingOrgs** — orgs where the user is the sole admin but other members remain.
+ *  - **blockingOrgs**, orgs where the user is the sole admin but other members remain.
  *    These must be resolved first (promote another admin, or delete the org), so they
  *    block deletion. Orgs with other admins, or where the user is a plain member, simply
  *    lose the user's membership and aren't surfaced.
@@ -82,7 +82,7 @@ export async function assessDeletion(userId: string): Promise<DeletionAssessment
  * Permanently delete the user's account. Re-checks the org constraints, then in one
  * transaction deletes the solo orgs (cascading their projects/runs) and the user row
  * (cascading sessions, tokens, oauth links, TOTP secrets, and memberships). The user's
- * R2 avatar is best-effort removed afterwards — an orphaned object never blocks deletion
+ * R2 avatar is best-effort removed afterwards, an orphaned object never blocks deletion
  * (orphaned org/project assets are deferred GC, like expired tokens).
  *
  * Throws 409 `SOLE_ORG_ADMIN` if any blocking org remains.

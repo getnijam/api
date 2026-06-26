@@ -34,7 +34,7 @@ export function registerDeleteOrg(app: OpenAPIHono<AppEnv>): void {
     const { orgId } = c.req.valid('param');
     await assertOrgAdmin(c.get('user').id, orgId); // 404 if not a member, 403 if not admin
 
-    // An org with projects can't be deleted — the user must delete those first
+    // An org with projects can't be deleted, the user must delete those first
     // (so we never bulk-purge run data behind a single org-delete click).
     if ((await countOrgProjects(orgId)) > 0) throw new HttpError(409, 'ORG_HAS_PROJECTS');
 

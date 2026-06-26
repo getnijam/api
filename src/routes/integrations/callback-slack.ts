@@ -10,12 +10,12 @@ import type { AppEnv } from '../../lib/types.js';
 import { webUrl } from './schemas.js';
 
 /**
- * Slack OAuth redirect target. This is the ONLY unauthenticated route — Slack
+ * Slack OAuth redirect target. This is the ONLY unauthenticated route, Slack
  * sends the user's browser here with `code` + our signed `state`. We verify the
  * state (HMAC + expiry), re-assert the initiating user is still an org admin,
  * exchange the code for a bot token, encrypt it, and upsert the connection. It's
  * a plain (non-OpenAPI) route because it always redirects the browser back to the
- * web app — it's never called by the generated client.
+ * web app, it's never called by the generated client.
  */
 export function registerSlackCallback(app: OpenAPIHono<AppEnv>): void {
   app.get('/v1/integrations/slack/callback', async (c) => {

@@ -46,7 +46,7 @@ await db.insert(orgSsoDomains).values({
   connectionId: conn!.id,
   orgId: org!.id,
   domain: domain.toLowerCase(),
-  verifiedAt: new Date(), // pre-verified — skips the DNS TXT check for testing
+  verifiedAt: new Date(), // pre-verified, skips the DNS TXT check for testing
   verificationToken: generateToken(16),
 });
 

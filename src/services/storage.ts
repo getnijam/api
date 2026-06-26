@@ -13,7 +13,7 @@ let r2: R2 | null = null;
 
 /**
  * Lazily build the R2 client on first use (memoized). Kept out of module scope
- * so importing this file has no side effects — the server boots without R2 set,
+ * so importing this file has no side effects, the server boots without R2 set,
  * and a missing config surfaces only when a trace is actually uploaded.
  */
 function getR2(): R2 {
@@ -45,7 +45,7 @@ export function artifactKey(runId: string, executionId: string, attachmentId: st
 
 /**
  * Presign a short-lived GET URL so a private artifact can be loaded directly by
- * the browser (`<img>`/`<video>` inline, trace as a download) — a cross-origin
+ * the browser (`<img>`/`<video>` inline, trace as a download), a cross-origin
  * `<img>` can't carry our SameSite=Lax session cookie, so we hand out a signed URL.
  */
 export async function presignGet(
@@ -117,7 +117,7 @@ export async function deleteObject(key: string): Promise<void> {
 
 /**
  * Delete many objects from R2 in batches of 1000 (the S3 DeleteObjects cap).
- * **Throws** if any object fails to delete — callers treat R2 cleanup as
+ * **Throws** if any object fails to delete, callers treat R2 cleanup as
  * blocking, so a failure aborts the surrounding DB deletion (no orphaned
  * objects once the rows are gone). Deleting a missing key is a no-op (idempotent).
  */
@@ -135,7 +135,7 @@ export async function deleteObjects(keys: string[]): Promise<void> {
     if (res.Errors && res.Errors.length > 0) {
       const first = res.Errors[0];
       throw new Error(
-        `R2 deleteObjects failed for ${res.Errors.length} object(s): ${first?.Key ?? '?'} — ${first?.Message ?? 'unknown'}`,
+        `R2 deleteObjects failed for ${res.Errors.length} object(s): ${first?.Key ?? '?'}, ${first?.Message ?? 'unknown'}`,
       );
     }
   }

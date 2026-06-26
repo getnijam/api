@@ -52,7 +52,7 @@ export function registerResetPassword(app: OpenAPIHono<AppEnv>): void {
         .update(users)
         .set({ passwordHash, updatedAt: new Date() })
         .where(eq(users.id, record.userId));
-      // Invalidate every existing session — a password reset signs the user out
+      // Invalidate every existing session, a password reset signs the user out
       // everywhere, so a leaked/old session can't outlive the reset.
       await tx.delete(sessions).where(eq(sessions.userId, record.userId));
     });

@@ -82,7 +82,7 @@ export function buildProjectTests(
 export interface FlakyTest extends ProjectTest {
   /** Number of runs in the window where this test was flaky. */
   flakeCount: number;
-  /** ISO time of the most recent flaky run — drives the sort. */
+  /** ISO time of the most recent flaky run, drives the sort. */
   lastFlakeAt: string;
 }
 
@@ -161,7 +161,7 @@ export function buildFlakyTests(
 export interface FailingTest extends ProjectTest {
   /** Number of runs in the window where this test failed. */
   failCount: number;
-  /** ISO time of the most recent failing run — drives the sort. */
+  /** ISO time of the most recent failing run, drives the sort. */
   lastFailAt: string;
 }
 
@@ -170,7 +170,7 @@ export interface FailingTest extends ProjectTest {
  * attempt failed) in at least one of the `runs` window. `failCount` is how many
  * of those runs it failed in; the summary reflects the most recent run that ran
  * it, status forced to `failed`. Sorted most-recent failure first, then by fail
- * count, then title — so the tests failing in the latest runs surface at the top.
+ * count, then title, so the tests failing in the latest runs surface at the top.
  */
 export function buildFailingTests(
   runs: { id: string; startedAt: Date }[],
@@ -260,7 +260,7 @@ export interface TestDetail {
   test: ProjectTest;
   history: TestHistoryEntry[];
   latestRun: Omit<RunGitRow, 'startedAt'>;
-  /** The test's line per run id — lets the route pin the source line to a version. */
+  /** The test's line per run id, lets the route pin the source line to a version. */
   lineByRun: Map<string, number | null>;
 }
 

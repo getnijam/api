@@ -11,7 +11,7 @@ import { webUrl } from './schemas.js';
 
 /**
  * GitHub App setup-redirect target (the app's "Setup URL"). The ONLY unauthenticated
- * GitHub route — GitHub sends the browser here after an install with `installation_id`
+ * GitHub route, GitHub sends the browser here after an install with `installation_id`
  * + our signed `state`. We verify the state, re-assert the initiating user is still an
  * org admin, read the installation's account identity, and upsert the connection. A
  * plain (non-OpenAPI) route because it always redirects the browser back to the web app.
@@ -37,10 +37,10 @@ export function registerGithubCallback(app: OpenAPIHono<AppEnv>): void {
       if (!installationId) return back('error=denied');
 
       // Anti cross-tenant hijack: the signed state only proves the flow started for
-      // THIS org — not that this org owns `installation_id` (it's a guessable integer
+      // THIS org, not that this org owns `installation_id` (it's a guessable integer
       // and the app JWT can read any of our installations). Refuse to link an
       // installation already claimed by a different org. NOTE: this doesn't fully
-      // verify ownership of a not-yet-claimed installation — the complete fix is
+      // verify ownership of a not-yet-claimed installation, the complete fix is
       // OAuth-during-install (verify the GitHub user via `GET /user/installations`).
       const claimedElsewhere = await getInstallationByGithubId(installationId);
       if (claimedElsewhere && claimedElsewhere.orgId !== orgId) {

@@ -40,7 +40,7 @@ export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
     // Only admins can delete a project.
     if (member.role !== 'admin') return c.json(apiError('FORBIDDEN'), 403);
 
-    // Every R2 artifact (trace/screenshot/video) for the project — joined
+    // Every R2 artifact (trace/screenshot/video) for the project, joined
     // attachment → execution → run. Spec sources live inline in the DB.
     const assets = await db
       .select({ objectKey: testAttachments.objectKey })
@@ -49,7 +49,7 @@ export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
       .innerJoin(runs, eq(runs.id, testExecutions.runId))
       .where(eq(runs.projectId, id));
 
-    // Purge R2 first and abort if it fails — so we never delete the DB rows while
+    // Purge R2 first and abort if it fails, so we never delete the DB rows while
     // their objects linger orphaned in storage. May take a while for big projects.
     try {
       await deleteObjects(assets.map((a) => a.objectKey));

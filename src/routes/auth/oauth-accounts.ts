@@ -59,7 +59,7 @@ export function registerOAuthAccounts(app: OpenAPIHono<AppEnv>): void {
     const { provider } = c.req.valid('param');
 
     // Don't strand the user: after removing this provider they must still have a way
-    // to sign in — a password OR another linked provider.
+    // to sign in, a password OR another linked provider.
     const others = await db.query.oauthAccounts.findMany({
       where: and(eq(oauthAccounts.userId, user.id), ne(oauthAccounts.provider, provider)),
     });

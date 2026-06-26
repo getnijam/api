@@ -4,7 +4,7 @@ import { OIDC_TIMEOUT_MS, type OidcDiscovery } from './types.js';
 // Generic OIDC discovery: every provider (Okta, Azure AD, Auth0, Google Workspace,
 // Ping, OneLogin…) advertises its endpoints at `${issuer}/.well-known/openid-configuration`.
 // We read them at runtime, so there are no provider-specific endpoints baked into the
-// code — a new IdP is just a different issuer URL. Results are memoized in-process
+// code, a new IdP is just a different issuer URL. Results are memoized in-process
 // (endpoints are effectively static), mirroring the lazy-singleton style of getR2().
 
 const cache = new Map<string, OidcDiscovery>();

@@ -40,7 +40,7 @@ export function registerCompleteRun(app: OpenAPIHono<AppEnv>): void {
       where: and(eq(runs.projectId, projectId), eq(runs.groupKey, groupKey)),
       with: { project: true },
     });
-    // No run for that CI id (e.g. all shards failed to open one) — benign no-op so
+    // No run for that CI id (e.g. all shards failed to open one), benign no-op so
     // the CI completion step never fails the build.
     if (!run) return c.json({ ok: true as const, completed: false }, 200);
 

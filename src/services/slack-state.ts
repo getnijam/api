@@ -15,7 +15,7 @@ export interface SlackOAuthState {
 }
 
 // Domain-separated HMAC key derived from the token encryption secret, so we don't
-// reuse the raw AES key bytes for signing. Lazy — never read at import time.
+// reuse the raw AES key bytes for signing. Lazy, never read at import time.
 function stateKey(): Buffer {
   const raw = process.env.SLACK_TOKEN_ENCRYPTION_KEY;
   if (!raw) throw new HttpError(503, 'SLACK_NOT_CONFIGURED');

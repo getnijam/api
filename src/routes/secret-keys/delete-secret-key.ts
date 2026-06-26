@@ -14,7 +14,7 @@ const deleteSecretKeyRoute = createRoute({
   path: '/v1/orgs/{orgId}/secret-keys/{keyId}',
   operationId: 'deleteSecretKey',
   tags: ['secret-keys'],
-  summary: 'Revoke (delete) a secret key — read (MCP) keys can be revoked only by their creator',
+  summary: 'Revoke (delete) a secret key, read (MCP) keys can be revoked only by their creator',
   middleware: [requireAuth] as const,
   request: { params: z.object({ orgId: z.string().uuid(), keyId: z.string().uuid() }) },
   responses: {

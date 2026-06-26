@@ -35,13 +35,13 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
   app.openapi(loginRoute, async (c) => {
     const { email, password } = c.req.valid('json');
 
-    // If the org enforces SSO for this email's domain, password login is off-limits —
+    // If the org enforces SSO for this email's domain, password login is off-limits -
     // they must go through the IdP. (Domain-level fact, already exposed by discovery, so
     // returning it doesn't leak account existence.)
     if (await isSsoEnforced(email)) {
       c.get('log').info(
         { event: 'auth.login.blocked', method: 'password', reason: 'sso_enforced' },
-        'login blocked — organization requires SSO',
+        'login blocked, organization requires SSO',
       );
       return c.json(apiError('SSO_ENFORCED'), 403);
     }
@@ -51,7 +51,7 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
     // CRITICAL: always run a verify, even when the user doesn't exist OR is an
     // OAuth-only account with no password. This keeps response timing constant so
     // attackers can't probe account existence (an OAuth-only account is
-    // indistinguishable here from a wrong password — INVALID_CREDENTIALS either way).
+    // indistinguishable here from a wrong password, INVALID_CREDENTIALS either way).
     let ok = false;
     if (user?.passwordHash) {
       ok = await verify(user.passwordHash, password);
@@ -62,7 +62,7 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
     if (!user || !ok) {
       c.get('log').info(
         { event: 'auth.login.failed', method: 'password', reason: 'invalid_credentials' },
-        'login failed — invalid credentials',
+        'login failed, invalid credentials',
       );
       return c.json(apiError('INVALID_CREDENTIALS'), 401);
     }
@@ -71,7 +71,7 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
       await issueVerificationToken(user.id, user.email);
       c.get('log').info(
         { event: 'auth.login.failed', method: 'password', reason: 'email_not_verified', userId: user.id },
-        'login failed — email not verified',
+        'login failed, email not verified',
       );
       return c.json(apiError('EMAIL_NOT_VERIFIED'), 401);
     }
@@ -82,7 +82,7 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
       const challengeToken = await createTwoFactorChallenge(user.id);
       c.get('log').info(
         { event: 'auth.login.2fa_required', method: 'password', userId: user.id },
-        'login — 2FA challenge issued',
+        'login, 2FA challenge issued',
       );
       return c.json({ twoFactorRequired: true as const, challengeToken }, 200);
     }

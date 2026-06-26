@@ -16,7 +16,7 @@ const createSecretKeyRoute = createRoute({
   path: '/v1/orgs/{orgId}/secret-keys',
   operationId: 'createSecretKey',
   tags: ['secret-keys'],
-  summary: 'Mint a secret key — ingest or read kind (returns the cleartext token once)',
+  summary: 'Mint a secret key, ingest or read kind (returns the cleartext token once)',
   middleware: [requireAuth] as const,
   request: {
     params: z.object({ orgId: z.string().uuid() }),

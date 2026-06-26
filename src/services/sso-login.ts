@@ -22,7 +22,7 @@ export class SsoLoginError extends Error {
 
 /**
  * Resolve an OIDC identity to a Nijam user for an org SSO connection, **provisioning
- * org membership** along the way (the whole point of enterprise SSO — the IdP governs
+ * org membership** along the way (the whole point of enterprise SSO, the IdP governs
  * who's in the org). Differs from social login's resolveOAuthLogin, which never touches
  * org membership.
  *
@@ -33,7 +33,7 @@ export class SsoLoginError extends Error {
  * 1. Existing `sso_identities` link → that user.
  * 2. Else a user with this email exists → link this connection to it.
  * 3. Else JIT on → create the user; JIT off → reject `not_provisioned`.
- * Then add org membership when JIT is on. When JIT is off we leave membership unchanged —
+ * Then add org membership when JIT is on. When JIT is off we leave membership unchanged -
  * the user still authenticates (and can reach other orgs they belong to); they just
  * aren't auto-added to this one. Authentication and org membership are kept separate so a
  * user removed from an enforcing org is never locked out of Nijam as a whole.
@@ -43,7 +43,7 @@ export async function resolveSsoLogin(
   org: Org,
   identity: OidcIdentity,
 ): Promise<User> {
-  // Re-check the Pro gate on every login (defense in depth — a Pro org that downgraded
+  // Re-check the Pro gate on every login (defense in depth, a Pro org that downgraded
   // after configuring SSO loses it immediately) plus the connection's own kill switch.
   if (org.plan !== 'pro' || conn.status !== 'active') {
     throw new SsoLoginError('sso_unavailable');
@@ -86,7 +86,7 @@ async function resolveUser(conn: OrgSsoConnection, identity: OidcIdentity): Prom
     return existing;
   }
 
-  // 3. New user — only with JIT on. Email is trusted (verified domain), so mark verified.
+  // 3. New user, only with JIT on. Email is trusted (verified domain), so mark verified.
   if (!conn.jitProvisioning) throw new SsoLoginError('not_provisioned');
   const [created] = await db
     .insert(users)
@@ -102,10 +102,10 @@ async function resolveUser(conn: OrgSsoConnection, identity: OidcIdentity): Prom
 }
 
 /**
- * Add the user to the org when JIT is on. When JIT is off we do NOT auto-add them — but
+ * Add the user to the org when JIT is on. When JIT is off we do NOT auto-add them, but
  * we also must NOT block the login: SSO has authenticated the identity (the IdP vouched
  * for the email), and membership in *this* org is separate authorization. Throwing here
- * would lock a user out of Nijam entirely — including other orgs they belong to — just
+ * would lock a user out of Nijam entirely, including other orgs they belong to, just
  * because the enforcing org removed them. (To truly revoke SSO access, the org
  * deprovisions the user in the IdP, which stops them authenticating at all.)
  */

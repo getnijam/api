@@ -29,7 +29,7 @@ export function registerSignup(app: OpenAPIHono<AppEnv>): void {
   app.openapi(signupRoute, async (c) => {
     const { email, password, name } = c.req.valid('json');
 
-    // An SSO-enforced org owns this domain — accounts come from SSO, not password signup.
+    // An SSO-enforced org owns this domain, accounts come from SSO, not password signup.
     if (await isSsoEnforced(email)) {
       return c.json(apiError('SSO_ENFORCED', { field: 'email' }), 403);
     }

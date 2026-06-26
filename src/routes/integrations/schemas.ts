@@ -81,7 +81,7 @@ function channelOf(id: string | null, name: string | null): { id: string; name: 
   return id ? { id, name: name ?? id } : null;
 }
 
-/** Serialize an org's Slack status — never touches the encrypted token. */
+/** Serialize an org's Slack status, never touches the encrypted token. */
 export function serializeSlackStatus(
   integration: SlackIntegration | null,
   configured: boolean,
@@ -138,7 +138,7 @@ export function serializeProjectSlack(
 
 // ---- GitHub ----
 
-// Public GitHub-connection status for an org. No secret here — installation tokens
+// Public GitHub-connection status for an org. No secret here, installation tokens
 // are minted on demand and never stored, so there's nothing sensitive to omit.
 export const GitHubStatusResponse = z
   .object({

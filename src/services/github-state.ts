@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { HttpError } from '../lib/errors.js';
 
 /**
- * HMAC-signed, time-boxed `state` for the GitHub App install redirect — CSRF
+ * HMAC-signed, time-boxed `state` for the GitHub App install redirect, CSRF
  * protection for the unauthenticated setup callback, exactly like Slack's. The
  * HMAC key is derived from the app private key (always present when configured),
  * so no extra secret env is needed.

@@ -21,7 +21,7 @@ export async function createTwoFactorChallenge(userId: string): Promise<string> 
 /**
  * Resolve a challenge token to its `{ id, userId }`, or null when unknown/expired.
  * Expired rows are deleted here; a valid row is left in place so a mistyped code doesn't
- * force the user to sign in again — the caller deletes it via {@link deleteTwoFactorChallenge}
+ * force the user to sign in again, the caller deletes it via {@link deleteTwoFactorChallenge}
  * only once the code verifies (the short TTL + auth rate-limiting bound brute force).
  */
 export async function resolveTwoFactorChallenge(

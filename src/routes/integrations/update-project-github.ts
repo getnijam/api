@@ -45,7 +45,7 @@ export function registerUpdateProjectGithub(app: OpenAPIHono<AppEnv>): void {
     if (!member) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     if (member.role !== 'admin') throw new HttpError(403, 'FORBIDDEN');
 
-    // Dedupe (preserve order) — the allow-list is a set; empty = every branch.
+    // Dedupe (preserve order), the allow-list is a set; empty = every branch.
     const branches = [...new Set(body.branches ?? [])];
 
     await db

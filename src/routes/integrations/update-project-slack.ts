@@ -44,7 +44,7 @@ export function registerUpdateProjectSlack(app: OpenAPIHono<AppEnv>): void {
 
     const channelId = body.channelId ?? null;
     const channelName = channelId ? (body.channelName ?? channelId) : null;
-    // Dedupe (preserve order) — the allow-list is a set; empty = every branch.
+    // Dedupe (preserve order), the allow-list is a set; empty = every branch.
     const branches = [...new Set(body.branches ?? [])];
 
     await db

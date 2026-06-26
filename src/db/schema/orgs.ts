@@ -33,7 +33,7 @@ export const orgs = pgTable('orgs', {
   // invoice, not the org's creation anniversary). Null on Free / once revoked.
   billingCycleStart: timestamp('billing_cycle_start'),
   billingCycleEnd: timestamp('billing_cycle_end'),
-  // Who created this org — used for the per-user org-creation cap (anti-abuse;
+  // Who created this org, used for the per-user org-creation cap (anti-abuse;
   // perms stay flat otherwise). Nullable: legacy orgs predate it, and the FK
   // nulls out if the creator's user is deleted (the org itself persists).
   createdByUserId: uuid('created_by_user_id').references(() => users.id, {

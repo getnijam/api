@@ -29,7 +29,7 @@ export function registerDisconnectOrgGithub(app: OpenAPIHono<AppEnv>): void {
   app.openapi(route, async (c) => {
     const { orgId } = c.req.valid('param');
     await assertOrgAdmin(c.get('user').id, orgId);
-    // We only drop our record — the GitHub App stays installed until the user removes
+    // We only drop our record, the GitHub App stays installed until the user removes
     // it from their GitHub org/repo settings (we can't uninstall on their behalf).
     await db.delete(githubInstallations).where(eq(githubInstallations.orgId, orgId));
     c.get('log').info(

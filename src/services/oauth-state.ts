@@ -16,7 +16,7 @@ export interface OAuthState {
   next: string;
   /** 'login' = sign in / sign up; 'link' = attach this provider to an existing user. */
   mode: 'login' | 'link';
-  /** The user to link to (link mode only) — read from the session when the flow began. */
+  /** The user to link to (link mode only), read from the session when the flow began. */
   userId?: string;
 }
 

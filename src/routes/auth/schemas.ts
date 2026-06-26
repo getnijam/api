@@ -12,7 +12,7 @@ export const UserPublic = z
     hasPassword: z.boolean(),
     /** Whether TOTP two-factor authentication is enabled. */
     twoFactorEnabled: z.boolean(),
-    /** The org the user most recently opened — drives the post-login landing redirect. */
+    /** The org the user most recently opened, drives the post-login landing redirect. */
     lastOrgId: z.string().uuid().nullable(),
     createdAt: z.string().datetime(),
   })
@@ -124,7 +124,7 @@ export const TotpCodeBody = z
   .object({ code: z.string().min(6).max(10) })
   .openapi('TotpCodeBody');
 
-/** The freshly generated one-time recovery codes — shown to the user exactly once. */
+/** The freshly generated one-time recovery codes, shown to the user exactly once. */
 export const BackupCodesResponse = z
   .object({ backupCodes: z.array(z.string()) })
   .openapi('BackupCodesResponse');
@@ -170,7 +170,7 @@ const DeletionDeletableOrg = z.object({
   projectCount: z.number().int(),
 });
 
-/** Preview of what deleting the account would do — drives the Danger section UI. */
+/** Preview of what deleting the account would do, drives the Danger section UI. */
 export const DeletabilityResponse = z
   .object({
     canDelete: z.boolean(),
@@ -191,7 +191,7 @@ const MyOrgMembership = z.object({
   name: z.string(),
   role: z.enum(['admin', 'member']),
   memberCount: z.number().int(),
-  /** True when the user is the org's only admin — they can't leave until they transfer/delete it. */
+  /** True when the user is the org's only admin, they can't leave until they transfer/delete it. */
   isSoleAdmin: z.boolean(),
 });
 

@@ -10,7 +10,7 @@ import {
 } from '../../services/polar.js';
 import { updateOrgBilling } from '../../services/billing.js';
 
-// Statuses that keep the org on Pro. `canceled` is cancel-at-period-end — the
+// Statuses that keep the org on Pro. `canceled` is cancel-at-period-end, the
 // subscription is still active until Polar emits `subscription.revoked`.
 const PRO_STATUSES = new Set(['active', 'trialing', 'past_due', 'canceled']);
 
@@ -19,7 +19,7 @@ const toDate = (v: string | Date | null | undefined): Date | null => (v ? new Da
 
 export function registerBillingWebhook(app: OpenAPIHono<AppEnv>): void {
   // Raw body + Standard Webhooks signature. Kept off the OpenAPI spec (the FE
-  // never calls it) and out of auth — Polar authenticates via the signature.
+  // never calls it) and out of auth, Polar authenticates via the signature.
   app.post('/v1/billing/webhook', async (c) => {
     const raw = await c.req.text();
     const headers = c.req.header(); // all request headers, lowercased keys

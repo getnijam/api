@@ -53,7 +53,7 @@ function fetchIdentity(
 /**
  * Google / GitHub social login + account linking. **Plain** (non-OpenAPI) routes the
  * web app drives with top-level navigation (`<a href>`), so they always redirect
- * rather than return JSON — never called by the generated client.
+ * rather than return JSON, never called by the generated client.
  */
 export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
   // Begin sign-in: mint a 'login' state and redirect to the provider's consent screen.
@@ -72,7 +72,7 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
     }
   });
 
-  // Begin "connect from settings": only a signed-in user can link — the state carries
+  // Begin "connect from settings": only a signed-in user can link, the state carries
   // their id (signed), so the callback binds the provider to THIS account. requireAuth
   // passes because the same-site session cookie rides along on the top-level nav.
   app.get('/v1/auth/oauth/:provider/link', requireAuth, (c) => {
@@ -104,7 +104,7 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
     const stateRaw = c.req.query('state');
     const denied = c.req.query('error');
 
-    // Decode state first — it tells us the mode and where to bounce on failure.
+    // Decode state first, it tells us the mode and where to bounce on failure.
     let state;
     try {
       state = verifyState(stateRaw ?? '');
@@ -138,7 +138,7 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
         );
       }
 
-      // SSO is enforced for this email's organization — a social login isn't allowed for
+      // SSO is enforced for this email's organization, a social login isn't allowed for
       // it. The provider already gave us a verified email on an enforced domain, so rather
       // than dead-ending with an error, forward them straight into the SSO flow: one click
       // on "Continue with Google/GitHub" still lands them signed in, via the IdP.
@@ -160,7 +160,7 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
         'social login success',
       );
       // Land returning users on their last-opened org. Only when `next` is the generic
-      // picker default — an explicit deep-link `next` (from the auth gate) is honored.
+      // picker default, an explicit deep-link `next` (from the auth gate) is honored.
       const dest =
         state.next === '/orgs' && user.lastOrgId
           ? `/orgs/${user.lastOrgId}/projects`

@@ -41,7 +41,7 @@ export function registerGetOrgBilling(app: OpenAPIHono<AppEnv>): void {
           credits: limits.creditsIncluded,
           seats: Number.isFinite(limits.seats) ? limits.seats : null,
         },
-        // Amounts are admin-only — members see usage but never the charge.
+        // Amounts are admin-only, members see usage but never the charge.
         estimateCents: role === 'admin' ? (org.plan === 'pro' ? proChargeCents(cap.used) : 0) : null,
         resetsAt: cap.resetsAt.toISOString(),
         over: cap.over,

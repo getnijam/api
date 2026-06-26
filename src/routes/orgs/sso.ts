@@ -42,7 +42,7 @@ async function assertProOrg(orgId: string): Promise<void> {
 
 export function registerSsoSettingsRoutes(app: OpenAPIHono<AppEnv>): void {
   // View the connection + domains (admin; viewable regardless of plan so a downgraded
-  // org can still see/remove its config — the upgrade prompt is driven by org.plan).
+  // org can still see/remove its config, the upgrade prompt is driven by org.plan).
   app.openapi(
     createRoute({
       method: 'get',

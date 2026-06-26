@@ -92,7 +92,7 @@ export async function updateIssueComment(
   await octokit.rest.issues.updateComment({ owner, repo, comment_id: Number(commentId), body });
 }
 
-/** Repos this installation can access (auto-paginated) — for display in the settings UI. */
+/** Repos this installation can access (auto-paginated), for display in the settings UI. */
 export async function listInstallationRepos(octokit: Octokit): Promise<string[]> {
   const repos = await octokit.paginate(octokit.rest.apps.listReposAccessibleToInstallation, {
     per_page: 100,

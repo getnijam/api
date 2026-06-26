@@ -4,5 +4,5 @@
 try {
   process.loadEnvFile();
 } catch {
-  // No .env file present — rely on the real environment.
+  // No .env file present, rely on the real environment.
 }

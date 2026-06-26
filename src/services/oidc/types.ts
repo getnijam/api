@@ -7,7 +7,7 @@ export interface OidcDiscovery {
   authorizationEndpoint: string;
   tokenEndpoint: string;
   userinfoEndpoint: string;
-  /** Advertised client-auth methods at the token endpoint — picks basic vs post. */
+  /** Advertised client-auth methods at the token endpoint, picks basic vs post. */
   tokenAuthMethods: string[];
 }
 

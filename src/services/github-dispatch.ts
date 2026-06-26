@@ -51,7 +51,7 @@ async function gate(run: Run, orgId: string) {
 
 /**
  * Post an in-progress check when a run starts on a PR. **Soft-fail by contract**:
- * called (fire-and-forget) from the ingest path, so it never throws — failures go
+ * called (fire-and-forget) from the ingest path, so it never throws, failures go
  * to Sentry and flip the installation to `error` for the UI.
  */
 export async function dispatchRunStarted(input: { run: Run; project: Project }): Promise<void> {
@@ -88,7 +88,7 @@ export async function dispatchRunStarted(input: { run: Run; project: Project }):
 
 /**
  * Complete the PR check (green = pass/flaky, red = fail) and upsert the sticky PR
- * comment when a run finalizes. **Soft-fail by contract** — runs alongside the
+ * comment when a run finalizes. **Soft-fail by contract**, runs alongside the
  * Slack dispatch in run-completion; never affects ingestion.
  */
 export async function dispatchRunFinalized(input: {
@@ -123,7 +123,7 @@ export async function dispatchRunFinalized(input: {
       commitSha: run.commitSha,
     };
 
-    // Skip entirely if there's nothing to do — don't mint a token (or risk tripping
+    // Skip entirely if there's nothing to do, don't mint a token (or risk tripping
     // the error state) for nothing.
     const needsCheck =
       Boolean(run.githubCheckRunId) || (installation.postChecks && Boolean(run.commitSha));
@@ -156,7 +156,7 @@ export async function dispatchRunFinalized(input: {
       }
     }
 
-    // 2) Sticky PR comment — update the prior run's comment for this PR, else post new.
+    // 2) Sticky PR comment, update the prior run's comment for this PR, else post new.
     if (installation.postComments && run.prNumber) {
       const body = buildComment(outcome);
       const existingId = await stickyCommentId(run.projectId, run.prNumber, run.id);
@@ -184,7 +184,7 @@ export async function dispatchRunFinalized(input: {
   }
 }
 
-/** The most recent prior run's comment id for this (project, PR) — the sticky target. */
+/** The most recent prior run's comment id for this (project, PR), the sticky target. */
 async function stickyCommentId(
   projectId: string,
   prNumber: number,

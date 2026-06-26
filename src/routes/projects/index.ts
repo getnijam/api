@@ -13,7 +13,7 @@ import { registerGetProjectFlakyTrend } from './get-flaky-trend.js';
 import { registerGetProjectTest } from './get-test.js';
 
 /** Register every project route on the app (session-authed; reads marked with
- *  requireReadAccess also accept a secret key — see middleware/require-read-access). */
+ *  requireReadAccess also accept a secret key, see middleware/require-read-access). */
 export function registerProjectRoutes(app: OpenAPIHono<AppEnv>): void {
   registerCreateProject(app);
   registerListProjects(app);

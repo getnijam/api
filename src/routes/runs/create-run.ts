@@ -76,10 +76,10 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
     if (!run) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
     // Only the shard that actually opened the run posts the in-progress PR check
-    // (fire-and-forget, soft-fail — never blocks ingestion).
+    // (fire-and-forget, soft-fail, never blocks ingestion).
     if (inserted) void dispatchRunStarted({ run: inserted, project });
 
-    // The run's dashboard URL — returned so the reporter can print a clickable link
+    // The run's dashboard URL, returned so the reporter can print a clickable link
     // in CI/terminal logs. WEB_URL is the same origin used for email/Slack links.
     const webBase = (process.env.WEB_URL ?? 'http://localhost:5173').replace(/\/+$/, '');
     const url = `${webBase}/orgs/${project.orgId}/projects/${project.id}/runs/${run.id}`;
@@ -91,7 +91,7 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
         runId: run.id,
         created: Boolean(inserted),
       },
-      inserted ? 'ingestion started — run created' : 'ingestion joined existing run (shard)',
+      inserted ? 'ingestion started, run created' : 'ingestion joined existing run (shard)',
     );
     return c.json({ id: run.id, url }, 201);
   });

@@ -10,7 +10,7 @@ import type { OidcClientConfig } from './oidc/oidc.js';
 // org brings its own IdP); the redirect_uri base reuses API_PUBLIC_URL like the
 // social-login + Slack/GitHub integrations.
 
-// Public/consumer email providers can never be claimed as an org SSO domain — doing so
+// Public/consumer email providers can never be claimed as an org SSO domain, doing so
 // would let one org hijack every Gmail/Outlook user's login. Not exhaustive; the common
 // ones. (Domain ownership is still DNS-verified on top of this.)
 const PUBLIC_EMAIL_DOMAINS = new Set([
@@ -61,7 +61,7 @@ export async function findActiveConnectionByDomain(
 /**
  * Whether an email must use SSO (so password + social login are blocked for it). True
  * only when the email's domain maps to a **verified** domain of an **active**,
- * **enforced** connection on a **Pro** org — disabling SSO or downgrading lifts it
+ * **enforced** connection on a **Pro** org, disabling SSO or downgrading lifts it
  * (fail-safe so a broken IdP / lapsed plan never permanently locks everyone out).
  */
 export async function isSsoEnforced(email: string): Promise<boolean> {
@@ -103,7 +103,7 @@ export function clientConfigFor(conn: OrgSsoConnection): OidcClientConfig {
 
 // --- DNS domain-ownership verification ---------------------------------------------
 // The admin proves they own a domain by publishing a TXT record before it can route a
-// login (stops one org from claiming another's — or a public — domain).
+// login (stops one org from claiming another's, or a public, domain).
 
 export function verificationTxtName(domain: string): string {
   return `_nijam-sso.${normalizeDomain(domain)}`;

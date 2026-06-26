@@ -5,7 +5,7 @@ import { projects } from './projects.js';
 import { users } from './auth.js';
 
 // One GitHub App installation per org. We store only the installation id + the
-// account it's installed on — there is NO secret here: short-lived installation
+// account it's installed on, there is NO secret here: short-lived installation
 // access tokens are minted on demand from the app private key (services/github-app.ts)
 // and never persisted. Health (status/lastError) mirrors the Slack integration.
 export const githubInstallations = pgTable(

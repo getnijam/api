@@ -3,7 +3,7 @@ import { TOTP, Secret } from 'otpauth';
 import { hashToken } from '../lib/crypto.js';
 
 // TOTP parameters. SHA1 / 6 digits / 30s is the universal default every authenticator
-// app (Google Authenticator, 1Password, Authy, …) supports — don't change without a
+// app (Google Authenticator, 1Password, Authy, …) supports, don't change without a
 // migration, or existing enrollments break.
 const ISSUER = 'Nijam';
 const BACKUP_CODE_COUNT = 10;
@@ -57,7 +57,7 @@ export function generateBackupCodes(): { codes: string[]; hashes: string[] } {
   return { codes, hashes };
 }
 
-/** sha256 of a normalized backup code — the value stored in `code_hash`. */
+/** sha256 of a normalized backup code, the value stored in `code_hash`. */
 export function hashBackupCode(code: string): string {
   return hashToken(normalizeBackupCode(code));
 }

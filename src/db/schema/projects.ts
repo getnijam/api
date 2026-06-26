@@ -14,7 +14,7 @@ export const projects = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     // Card glyph: short keys (e.g. 'layers' / 'emerald'); the frontend owns the
-    // icon + gradient mapping. Nullable — older projects fall back to initials.
+    // icon + gradient mapping. Nullable, older projects fall back to initials.
     icon: text('icon'),
     color: text('color'),
     // Which test framework reports into this project. Set once at creation and

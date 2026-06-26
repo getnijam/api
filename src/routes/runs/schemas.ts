@@ -40,7 +40,7 @@ export const FinalizeRunBody = z
     status: z.enum(['passed', 'failed', 'timedout', 'interrupted']),
     finishedAt: z.string().datetime(),
     stats: RunStatsBody,
-    // Which shard is finalizing — the run completes only once every shard reports.
+    // Which shard is finalizing, the run completes only once every shard reports.
     shardIndex: z.number().int().optional(),
   })
   .openapi('FinalizeRunBody');
@@ -104,7 +104,7 @@ export const CreateExecutionsBody = z
 export const RunCreatedResponse = z
   .object({
     id: z.string().uuid(),
-    /** Dashboard URL for this run — the reporter prints it so CI logs are clickable. */
+    /** Dashboard URL for this run, the reporter prints it so CI logs are clickable. */
     url: z.string(),
   })
   .openapi('RunCreatedResponse');
@@ -128,7 +128,7 @@ export const RunSummary = z
     projectId: z.string().uuid(),
     projectName: z.string(),
     status: z.string(),
-    /** True once any failing execution has landed — drives the live "Failing" badge. */
+    /** True once any failing execution has landed, drives the live "Failing" badge. */
     hadFailure: z.boolean(),
     environment: z.string().nullable(),
     commitSha: z.string().nullable(),
@@ -218,7 +218,7 @@ export const ArtifactSummary = z
     name: z.string().nullable(),
     /**
      * Presigned R2 URL for media rendered inline (screenshot/video). Null for a
-     * trace — its short-lived URL is minted on demand via `GET /v1/attachments/{id}/url`
+     * trace, its short-lived URL is minted on demand via `GET /v1/attachments/{id}/url`
      * (opened in the Playwright trace viewer), never prefetched.
      */
     url: z.string().nullable(),
@@ -265,8 +265,8 @@ export function serializeRun(run: Run, projectName: string): z.infer<typeof RunS
       : {
           total: run.statTotal,
           // statPassed is stored incl. flaky (so buildProjectRollup's pass-rate
-          // counts flaky as a pass). The API exposes the *disjoint* breakdown —
-          // matching buildRunDetail's summary — so the UI never re-derives it.
+          // counts flaky as a pass). The API exposes the *disjoint* breakdown -
+          // matching buildRunDetail's summary, so the UI never re-derives it.
           passed: Math.max(0, (run.statPassed ?? 0) - (run.statFlaky ?? 0)),
           failed: run.statFailed ?? 0,
           skipped: run.statSkipped ?? 0,

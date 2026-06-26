@@ -8,7 +8,7 @@ import { dispatchRunFinalized } from './github-dispatch.js';
 
 /**
  * Finalize a run from its streamed executions. Derives run stats (reusing the same
- * testStatus the UI uses), then **atomically claims** the finalization — only the
+ * testStatus the UI uses), then **atomically claims** the finalization, only the
  * call that flips the run from not-finished → finished updates a row, so concurrent
  * or re-sent completions finalize (and notify) **exactly once**. The Slack
  * notification fires only on the claiming call, fire-and-forget (soft-fail).
@@ -30,7 +30,7 @@ export async function completeRunFromExecutions(
       status: summary.failed > 0 ? 'failed' : 'passed',
       finishedAt,
       statTotal: summary.total,
-      // Flaky tests ultimately passed — fold them into statPassed (and surface
+      // Flaky tests ultimately passed, fold them into statPassed (and surface
       // separately in statFlaky), matching buildProjectRollup's pass-rate convention.
       statPassed: summary.passed + summary.flaky,
       statFailed: summary.failed,

@@ -104,7 +104,7 @@ export async function deleteConnection(orgId: string): Promise<void> {
   await db.delete(orgSsoConnections).where(eq(orgSsoConnections.orgId, orgId));
 }
 
-/** Add a (company, non-public) email domain to the connection — unverified until DNS check. */
+/** Add a (company, non-public) email domain to the connection, unverified until DNS check. */
 export async function addDomain(orgId: string, rawDomain: string): Promise<SsoSettings> {
   const settings = await getSsoSettings(orgId);
   if (!settings) throw new HttpError(404, 'SSO_NOT_CONFIGURED');

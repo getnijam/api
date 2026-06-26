@@ -11,14 +11,14 @@ import {
 } from './checks.js';
 
 // Service-check endpoints for the Better Stack status page. These are operational
-// probes, NOT part of the public API contract — so, like `/health`, they're plain
+// probes, NOT part of the public API contract, so, like `/health`, they're plain
 // Hono routes deliberately kept OUT of the OpenAPI spec and the generated frontend
 // client. Each probe runs a synthetic end-to-end exercise of a subsystem inside a
 // transaction that is always rolled back (see checks.ts): real code paths, zero
 // persisted data, no emails sent.
 //
-// Gated behind STATUS_CHECK_TOKEN (the checks run somewhat-expensive work — argon2
-// hashing, DB transactions — so they must not be open to abuse). Unset = the
+// Gated behind STATUS_CHECK_TOKEN (the checks run somewhat-expensive work, argon2
+// hashing, DB transactions, so they must not be open to abuse). Unset = the
 // endpoints are inert (503), matching the repo's lazy-config pattern. Point the
 // Better Stack monitor at each URL with an `Authorization: Bearer <token>` header.
 
@@ -41,7 +41,7 @@ export function registerStatusRoutes(app: OpenAPIHono<AppEnv>): void {
 }
 
 async function handleStatus(c: Context<AppEnv>, services: ServiceName[]) {
-  // A health probe must never be cached by a proxy/CDN — every poll is a fresh check.
+  // A health probe must never be cached by a proxy/CDN, every poll is a fresh check.
   c.header('Cache-Control', 'no-store');
 
   const expected = configuredToken();

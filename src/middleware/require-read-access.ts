@@ -11,7 +11,7 @@ import { requireAuth } from './require-auth.js';
 /**
  * Authenticates a read request as either a dashboard session (cookie) or a
  * secret key (`Authorization: Bearer nij_sk_…`). A Bearer header wins when
- * present — integrations (the MCP server, scripts) send it, browsers never do.
+ * present, integrations (the MCP server, scripts) send it, browsers never do.
  * Sets `secretKey` on the key path, `user`/`session` on the cookie path; the
  * per-resource scoping lives in each handler via `findProjectForAccessor` /
  * `accessorAllowsProject` (services/read-access.ts), keeping the same

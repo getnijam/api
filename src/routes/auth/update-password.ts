@@ -31,7 +31,7 @@ export function registerUpdatePassword(app: OpenAPIHono<AppEnv>): void {
     const { currentPassword, newPassword } = c.req.valid('json');
 
     // An account that already has a password must prove the current one. An OAuth-only
-    // account (no password yet) sets its first one — the live session is proof enough.
+    // account (no password yet) sets its first one, the live session is proof enough.
     if (user.passwordHash !== null) {
       const ok = currentPassword ? await verify(user.passwordHash, currentPassword) : false;
       if (!ok) return c.json(apiError('WRONG_PASSWORD', { field: 'currentPassword' }), 400);

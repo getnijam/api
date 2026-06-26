@@ -1,9 +1,9 @@
 import { OIDC_TIMEOUT_MS, type OidcDiscovery, type OidcIdentity } from './types.js';
 
-// Generic OIDC Authorization-Code client (with PKCE) on global `fetch` — no SDK,
+// Generic OIDC Authorization-Code client (with PKCE) on global `fetch`, no SDK,
 // no provider branches. We exchange the code for an access token, then read the
 // profile from the userinfo endpoint (so we never parse/verify a JWT id_token
-// ourselves — matching the existing Google social-login flow). Trust is established
+// ourselves, matching the existing Google social-login flow). Trust is established
 // by the direct server-to-server TLS to the issuer's own endpoints.
 
 export interface OidcClientConfig {
@@ -35,7 +35,7 @@ interface TokenResponse {
   access_token?: string;
 }
 
-/** Userinfo claims vary by provider — read defensively with fallbacks (see below). */
+/** Userinfo claims vary by provider, read defensively with fallbacks (see below). */
 interface UserInfo {
   sub?: string;
   email?: string;

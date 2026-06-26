@@ -89,14 +89,14 @@ export const ErrorCodes = {
   ARTIFACT_UPLOAD_FAILED: 'ARTIFACT_UPLOAD_FAILED',
   ARTIFACT_NOT_FOUND: 'ARTIFACT_NOT_FOUND',
 
-  // Integrations — Slack
+  // Integrations, Slack
   SLACK_NOT_CONFIGURED: 'SLACK_NOT_CONFIGURED',
   SLACK_NOT_CONNECTED: 'SLACK_NOT_CONNECTED',
   SLACK_STATE_INVALID: 'SLACK_STATE_INVALID',
   SLACK_AUTH_FAILED: 'SLACK_AUTH_FAILED',
   SLACK_API_ERROR: 'SLACK_API_ERROR',
 
-  // SSO (per-org enterprise OIDC) — admin config
+  // SSO (per-org enterprise OIDC), admin config
   SSO_REQUIRES_PRO: 'SSO_REQUIRES_PRO',
   SSO_ENFORCED: 'SSO_ENFORCED',
   SSO_NOT_CONFIGURED: 'SSO_NOT_CONFIGURED',
@@ -106,7 +106,7 @@ export const ErrorCodes = {
   SSO_DOMAIN_NOT_FOUND: 'SSO_DOMAIN_NOT_FOUND',
   SSO_DOMAIN_VERIFICATION_FAILED: 'SSO_DOMAIN_VERIFICATION_FAILED',
 
-  // Integrations — GitHub
+  // Integrations, GitHub
   GITHUB_NOT_CONFIGURED: 'GITHUB_NOT_CONFIGURED',
   GITHUB_NOT_CONNECTED: 'GITHUB_NOT_CONNECTED',
   GITHUB_STATE_INVALID: 'GITHUB_STATE_INVALID',
@@ -144,7 +144,7 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   OAUTH_NOT_CONFIGURED: 'Social login is not available right now. Please try again later.',
   WRONG_PASSWORD: 'Your current password is incorrect.',
   LAST_LOGIN_METHOD:
-    "This is your only way to sign in — set a password or link another provider before removing it.",
+    "This is your only way to sign in, set a password or link another provider before removing it.",
   OAUTH_ACCOUNT_IN_USE: 'That account is already linked to a different Nijam user.',
   TOTP_ALREADY_ENABLED: 'Two-factor authentication is already enabled on your account.',
   TOTP_NOT_SETUP: 'Start two-factor setup before confirming a code.',
@@ -159,7 +159,7 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   ORG_NOT_FOUND: 'We could not find that organization.',
   ORG_HAS_PROJECTS:
     'Delete all projects in this organization before deleting the organization itself.',
-  ASSET_DELETE_FAILED: "We couldn't remove all stored files. Nothing was deleted — please try again.",
+  ASSET_DELETE_FAILED: "We couldn't remove all stored files. Nothing was deleted, please try again.",
   LOGO_INVALID_TYPE: 'The logo must be a PNG, JPEG, or WebP image.',
   LOGO_TOO_LARGE: 'The logo image is too large (max 2 MB).',
   LOGO_UPLOAD_FAILED: 'We could not store the logo. Please try again.',
@@ -179,9 +179,9 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   SECRET_KEY_NOT_FOUND: 'We could not find that secret key.',
   INGEST_UNAUTHORIZED: 'Invalid or missing API key.',
   INGEST_KEY_REQUIRED:
-    'This is a read key — uploads need an ingestion key (nij_sk_…). Create one in your dashboard.',
+    'This is a read key, uploads need an ingestion key (nij_sk_…). Create one in your dashboard.',
   READ_KEY_REQUIRED:
-    'This is an ingestion key — it can only upload, never read. Create a read key (nij_rk_…) in your dashboard for the MCP server.',
+    'This is an ingestion key, it can only upload, never read. Create a read key (nij_rk_…) in your dashboard for the MCP server.',
   RUN_NOT_FOUND: 'We could not find that test run.',
   EXECUTION_NOT_FOUND: 'We could not find that test execution.',
   TEST_NOT_FOUND: 'We could not find that test.',

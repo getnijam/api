@@ -40,7 +40,7 @@ export async function listMembers(orgId: string): Promise<MemberRow[]> {
 
 /**
  * Remove a member. Self-removal is blocked (that's "leaving", which is out of
- * scope) — which also keeps every org with at least one member.
+ * scope), which also keeps every org with at least one member.
  */
 export async function removeMember(
   orgId: string,
@@ -154,7 +154,7 @@ export async function inviteToOrg(
       .returning();
     invite = updated!;
   } else {
-    // A new invite reserves a future seat — block if the plan is full
+    // A new invite reserves a future seat, block if the plan is full
     // (members + outstanding invites). Reissues above don't add a seat.
     if (billingEnforced()) {
       const seats = await seatUsage(orgId);
@@ -246,7 +246,7 @@ export async function acceptInvite(
 }
 
 /**
- * Accept an invitation by its id — for in-app acceptance (the user found the invite on
+ * Accept an invitation by its id, for in-app acceptance (the user found the invite on
  * their /orgs or profile page, not via the emailed token). Same email-match + expiry +
  * seat checks as the token flow.
  */
@@ -278,8 +278,8 @@ export async function rejectInviteById(
   if (user.email.toLowerCase() !== inv.email.toLowerCase()) {
     throw new HttpError(403, 'INVITE_EMAIL_MISMATCH');
   }
-  if (inv.acceptedAt) return; // already joined — nothing to decline
-  if (inv.rejectedAt) return; // already declined — idempotent
+  if (inv.acceptedAt) return; // already joined, nothing to decline
+  if (inv.rejectedAt) return; // already declined, idempotent
   await db
     .update(orgInvitations)
     .set({ rejectedAt: new Date() })
@@ -297,7 +297,7 @@ async function finalizeAccept(
     throw new HttpError(403, 'INVITE_EMAIL_MISMATCH');
   }
 
-  // A new member takes a seat — block if the plan is full. Re-accepting as an
+  // A new member takes a seat, block if the plan is full. Re-accepting as an
   // existing member is a no-op below and skips this check.
   if (billingEnforced()) {
     const alreadyMember = await db.query.orgMembers.findFirst({
@@ -315,7 +315,7 @@ async function finalizeAccept(
 
   await db.transaction(async (tx) => {
     // Idempotent: re-accepting (already a member) is a no-op via the unique(orgId,userId)
-    // constraint — an existing member keeps their current role.
+    // constraint, an existing member keeps their current role.
     await tx
       .insert(orgMembers)
       .values({ orgId: inv.orgId, userId: user.id, role: inv.role })
@@ -323,7 +323,7 @@ async function finalizeAccept(
     if (!inv.acceptedAt) {
       await tx
         .update(orgInvitations)
-        // Clear any prior rejection — accepting supersedes a decline.
+        // Clear any prior rejection, accepting supersedes a decline.
         .set({ acceptedAt: new Date(), rejectedAt: null })
         .where(eq(orgInvitations.id, inv.id));
     }

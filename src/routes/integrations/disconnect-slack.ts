@@ -35,12 +35,12 @@ export function registerDisconnectOrgSlack(app: OpenAPIHono<AppEnv>): void {
     const existing = await getOrgIntegration(orgId);
     if (existing) {
       // Best-effort revoke (never blocks the disconnect). The decrypt itself can
-      // throw if the encryption key rotated — swallow it so an org is never stuck
+      // throw if the encryption key rotated, swallow it so an org is never stuck
       // permanently connected; the row is dropped regardless.
       try {
         await revokeToken(decryptBotToken(existing));
       } catch {
-        // can't decrypt/revoke — disconnect anyway
+        // can't decrypt/revoke, disconnect anyway
       }
       await db.delete(slackIntegrations).where(eq(slackIntegrations.orgId, orgId));
     }

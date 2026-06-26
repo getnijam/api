@@ -5,7 +5,7 @@ import { projects } from './projects.js';
 import { users } from './auth.js';
 
 // One Slack workspace connection per org. The bot token is the only reversible
-// secret we store — it is AES-256-GCM encrypted at rest (lib/crypto.ts) and is
+// secret we store, it is AES-256-GCM encrypted at rest (lib/crypto.ts) and is
 // NEVER serialized to a client (see services/slack-config.ts serializer).
 export const slackIntegrations = pgTable(
   'slack_integrations',
@@ -32,7 +32,7 @@ export const slackIntegrations = pgTable(
     triggerMode: text('trigger_mode').$type<'every' | 'fail' | 'failflaky' | 'regression'>().notNull().default('failflaky'),
     // 'compact' | 'full'
     detailLevel: text('detail_level').$type<'compact' | 'full'>().notNull().default('compact'),
-    // 'classic' | 'blockkit' — the format actually posted (mirrors the UI preview toggle).
+    // 'classic' | 'blockkit', the format actually posted (mirrors the UI preview toggle).
     layout: text('layout').$type<'classic' | 'blockkit'>().notNull().default('blockkit'),
 
     // Health: flips to 'error' (+ lastError) when a post/auth fails, powering the

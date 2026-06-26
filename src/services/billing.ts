@@ -12,7 +12,7 @@ import { CENTICREDITS_PER_CREDIT, toCredits } from '../lib/credits.js';
 
 /**
  * Whether plan caps actually *block* (the 402s). Off by default so this code is
- * safe to ship to prod before the upgrade path (Phase B) exists — usage is still
+ * safe to ship to prod before the upgrade path (Phase B) exists, usage is still
  * counted, but nothing is rejected. Flip `BILLING_ENFORCED=true` once users can
  * upgrade. Read at call time to avoid env import-order surprises.
  */
@@ -23,7 +23,7 @@ export function billingEnforced(): boolean {
 /**
  * The anniversary-based usage window containing `now`, anchored on `anchor`'s
  * day-of-month (the org's creation day). Boundaries are midnight UTC on the
- * anniversary day — an org created Jan 15 resets on the 15th of each month, not
+ * anniversary day, an org created Jan 15 resets on the 15th of each month, not
  * the 1st. Short months clamp to their last day (Jan 31 → Feb 28 → Mar 31, then
  * back to the 31st), the standard billing-cycle behaviour.
  */
@@ -112,7 +112,7 @@ export interface TestCap {
   limit: number;
   /** Raw test count this period (informational; not the billable unit). */
   tests: number;
-  /** A Free org that's at/over its monthly credit limit — ingestion should pause. */
+  /** A Free org that's at/over its monthly credit limit, ingestion should pause. */
   over: boolean;
   /** When the current usage window rolls over (the next anniversary boundary). */
   resetsAt: Date;
@@ -210,7 +210,7 @@ export interface OrgBillingFields {
 }
 
 /**
- * Apply Polar subscription state to an org — the webhook's write path. Only the
+ * Apply Polar subscription state to an org, the webhook's write path. Only the
  * provided fields change. Idempotent: webhooks set absolute state, not deltas.
  */
 export async function updateOrgBilling(

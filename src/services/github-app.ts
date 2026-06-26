@@ -3,7 +3,7 @@ import { HttpError } from '../lib/errors.js';
 
 /**
  * GitHub App config + auth via the official Octokit SDK. The `App` signs the app
- * JWT and mints/caches per-installation access tokens for us — we just ask it for
+ * JWT and mints/caches per-installation access tokens for us, we just ask it for
  * an installation-scoped Octokit. Lazy + env-gated like `getSlackConfig()`: unset
  * env = 503 GITHUB_NOT_CONFIGURED, feature fully inert.
  */

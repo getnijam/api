@@ -40,7 +40,7 @@ export function registerLogin2fa(app: OpenAPIHono<AppEnv>): void {
     if (!(await verifyActiveSecondFactor(challenge.userId, code))) {
       c.get('log').info(
         { event: 'auth.login.2fa.failed', reason: 'invalid_code' },
-        'login 2FA failed — invalid code',
+        'login 2FA failed, invalid code',
       );
       return c.json(apiError('INVALID_TOTP_CODE', { field: 'code' }), 400);
     }

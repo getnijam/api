@@ -19,7 +19,7 @@ import type { Project, SecretKey } from '../../db/schema/index.js';
 
 // Service-check harness for the Better Stack status page. Each check synthetically
 // exercises a subsystem's real end-to-end data path (DB writes/reads + the real
-// crypto) inside a SINGLE transaction that is ALWAYS rolled back — so nothing the
+// crypto) inside a SINGLE transaction that is ALWAYS rolled back, so nothing the
 // check creates is ever persisted, and no email/R2/Polar side effects fire. A check
 // passes only if every step succeeds; the rollback runs whether it passes or fails.
 
@@ -74,7 +74,7 @@ async function runRolledBackCheck(
         }
         stepResults.push({ name: step.name, ok: true, durationMs: elapsed(s) });
       }
-      // Every step passed — roll back so the synthetic rows never persist.
+      // Every step passed, roll back so the synthetic rows never persist.
       throw new RollbackSignal();
     });
   } catch (err) {
@@ -99,7 +99,7 @@ async function runRolledBackCheck(
 }
 
 /**
- * Auth — registration, login, and password-reset data + crypto path: hash a
+ * Auth, registration, login, and password-reset data + crypto path: hash a
  * password (argon2id), create the user, read it back and verify the hash, then
  * issue the email-verification and password-reset tokens (sha256-hashed).
  */
@@ -166,7 +166,7 @@ export function authCheck(): Promise<ServiceCheckResult> {
 }
 
 /**
- * Ingest — the CI upload path: an org + project, a hashed ingest secret key
+ * Ingest, the CI upload path: an org + project, a hashed ingest secret key
  * (`nij_sk_…`), a run, and a test execution, then read the execution back. Mirrors
  * what `POST /v1/runs` and `…/executions` write.
  */
@@ -260,7 +260,7 @@ export function ingestCheck(): Promise<ServiceCheckResult> {
 }
 
 /**
- * MCP — the read path the MCP server / read integrations use: seed an org, project,
+ * MCP, the read path the MCP server / read integrations use: seed an org, project,
  * run, and execution, mint an org-scoped read key (`nij_rk_…`), then resolve that key
  * by token hash the way `requireReadAccess` does, authorize it against the project
  * (`keyAllowsProject`), and run a representative read query (list the project's runs).
@@ -367,7 +367,7 @@ export function mcpCheck(): Promise<ServiceCheckResult> {
 }
 
 /**
- * User management — adding and removing org members: create an org with an admin,
+ * User management, adding and removing org members: create an org with an admin,
  * add a second member, verify the membership, then remove them and verify the
  * removal. Mirrors the invite-accept / remove-member write path.
  */

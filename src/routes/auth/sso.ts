@@ -25,7 +25,7 @@ function webUrl(): string {
 /**
  * Per-org enterprise SSO (OIDC) sign-in. **Plain** (non-OpenAPI) routes the web app
  * drives with top-level navigation (`<a href>`), so they always redirect rather than
- * return JSON — never called by the generated client. Soft-fails bounce back to
+ * return JSON, never called by the generated client. Soft-fails bounce back to
  * `/login?ssoError=<reason>` (mirrors the social-login oauth.ts contract).
  */
 export function registerSsoRoutes(app: OpenAPIHono<AppEnv>): void {
@@ -59,7 +59,7 @@ export function registerSsoRoutes(app: OpenAPIHono<AppEnv>): void {
   // their identity provider's app tile / dashboard (Okta initiate-login URI, Entra home-page
   // URL, a Google launcher link, or a plain bookmark). The connection is in the URL, so it
   // works regardless of whether the provider forwards `iss` and sidesteps providers with a
-  // shared issuer (Google). It just kicks off the same SP-initiated flow — the user is sent
+  // shared issuer (Google). It just kicks off the same SP-initiated flow, the user is sent
   // to their IdP (where they already have a session) and bounced back signed in.
   app.get('/v1/auth/sso/launch/:connectionId', async (c) => {
     const next = safeNext(c.req.query('next'));
@@ -114,7 +114,7 @@ export function registerSsoRoutes(app: OpenAPIHono<AppEnv>): void {
         'SSO login success',
       );
 
-      // Land on the org they just signed into (the generic picker default) — an explicit
+      // Land on the org they just signed into (the generic picker default), an explicit
       // deep-link `next` (from the auth gate) is honored instead.
       const dest = state.next === '/orgs' ? `/orgs/${org.id}/projects` : state.next;
       return c.redirect(`${webUrl()}${dest}`);

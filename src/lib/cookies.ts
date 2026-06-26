@@ -17,7 +17,7 @@ export const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
  * Preview deployments (e.g. Vercel PR previews, matched by PREVIEW_ORIGIN_REGEX)
  * live on a *different* registrable domain, so they're cross-site: their cookie
  * must be `SameSite=None` (+ Secure) or the browser won't send it back on API
- * calls. This downgrade is scoped to preview origins only — prod stays `Lax`.
+ * calls. This downgrade is scoped to preview origins only, prod stays `Lax`.
  */
 export function setSessionCookie(c: Context, rawToken: string): void {
   const crossSitePreview = isPreviewOrigin(c.req.header('origin') ?? '');

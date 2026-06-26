@@ -1,6 +1,6 @@
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from 'node:crypto';
 
-/** Generate a URL-safe random token (raw value — store only its hash). */
+/** Generate a URL-safe random token (raw value, store only its hash). */
 export function generateToken(bytes = 32): string {
   return randomBytes(bytes).toString('base64url');
 }
@@ -10,10 +10,10 @@ export function hashToken(raw: string): string {
   return createHash('sha256').update(raw).digest('hex');
 }
 
-// Reversible secret storage (AES-256-GCM) — for secrets we must use later, not
+// Reversible secret storage (AES-256-GCM), for secrets we must use later, not
 // just compare (e.g. the Slack bot token, a user's TOTP shared secret). Hashes are
 // one-way and unsuitable here. The key comes from SECRET_ENCRYPTION_KEY (preferred) or
-// the legacy SLACK_TOKEN_ENCRYPTION_KEY (32 bytes, base64) — both decode to the same
+// the legacy SLACK_TOKEN_ENCRYPTION_KEY (32 bytes, base64), both decode to the same
 // key, so existing Slack blobs keep working. Read lazily so importing this module has
 // no env side effects and the server boots without it.
 function encryptionKey(): Buffer {

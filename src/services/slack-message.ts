@@ -3,7 +3,7 @@ import type { SlackMessagePayload } from './slack.js';
 // Composes the Slack message for a finalized run, porting the design in
 // plans/design_handoff_nijam_dashboard/design/slack_message.jsx. Two layouts:
 // Block Kit (default) and "classic" (the same blocks inside a colored attachment).
-// Pure & deterministic — no I/O, no env reads — so it's trivially testable.
+// Pure & deterministic, no I/O, no env reads, so it's trivially testable.
 
 export interface RunMessageTest {
   file: string;
@@ -70,7 +70,7 @@ function authorLabel(run: RunMessageInput['run']): string | null {
   return null;
 }
 
-// Slack mrkdwn escapes &, <, > — important since error messages can contain them.
+// Slack mrkdwn escapes &, <, >, important since error messages can contain them.
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -161,7 +161,7 @@ export function buildRunMessage(input: RunMessageInput): SlackMessagePayload {
   const countSummary = `${input.counts.failed} failed, ${input.counts.passed} passed${
     input.counts.flaky ? `, ${input.counts.flaky} flaky` : ''
   }`;
-  const text = `${meta.emoji} ${input.project.name} — ${meta.label}${branch ? ` on ${branch}` : ''} (${countSummary})`;
+  const text = `${meta.emoji} ${input.project.name}, ${meta.label}${branch ? ` on ${branch}` : ''} (${countSummary})`;
 
   // Classic = the same blocks wrapped in a colored attachment bar; Block Kit = top-level.
   if (input.layout === 'classic') {

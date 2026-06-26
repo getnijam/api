@@ -4,8 +4,8 @@
  * (a regex matched against the request Origin, e.g. `^https://.*\.vercel\.app$`).
  *
  * Centralized so CORS and the session-cookie SameSite decision agree on what counts
- * as a (cross-site) preview origin. Env is read lazily + memoized — never at import
- * time — matching the rest of the backend.
+ * as a (cross-site) preview origin. Env is read lazily + memoized, never at import
+ * time, matching the rest of the backend.
  */
 
 function webOrigin(): string {

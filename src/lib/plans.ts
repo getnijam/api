@@ -1,4 +1,4 @@
-// Plan limits — the single source of truth for pricing enforcement. Tune here.
+// Plan limits, the single source of truth for pricing enforcement. Tune here.
 // Model + rationale: plans/pricing_payments/PLAN.md.
 export type Plan = 'free' | 'pro';
 
@@ -24,7 +24,7 @@ export const PRO_BASE_CENTS = 2000;
 
 /**
  * Pro overage: early-bird $10 per 10,000 credits beyond the included 10,000
- * ($0.001/credit, linear) — half the standard $0.002 metered rate. Base ($20) unchanged.
+ * ($0.001/credit, linear), half the standard $0.002 metered rate. Base ($20) unchanged.
  */
 export const PRO_OVERAGE = { block: 10_000, cents: 1000 } as const;
 

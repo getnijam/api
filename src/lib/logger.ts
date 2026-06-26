@@ -2,10 +2,10 @@ import pino from 'pino';
 
 // Structured application logging. The app ALWAYS writes to stdout; in production it
 // *also* exports to Better Stack over OpenTelemetry (OTLP) when an OTLP logs endpoint is
-// configured — otherwise it's a safe no-op exporter (mirrors instrument.ts: unset = inert).
+// configured, otherwise it's a safe no-op exporter (mirrors instrument.ts: unset = inert).
 //
 // The OTLP exporter runs inside a Pino worker thread (pino-opentelemetry-transport), so it
-// never touches the main process — no conflict with Sentry's in-process OpenTelemetry
+// never touches the main process, no conflict with Sentry's in-process OpenTelemetry
 // tracer. Endpoint + auth come from the standard OTel env vars:
 //   OTEL_EXPORTER_OTLP_LOGS_ENDPOINT   e.g. https://<host>.betterstackdata.com/v1/logs
 //   OTEL_EXPORTER_OTLP_LOGS_HEADERS    e.g. Authorization=Bearer <source-token>

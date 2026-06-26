@@ -25,11 +25,11 @@ export const users = pgTable('users', {
   // challenge and the public `twoFactorEnabled` flag. The secret + backup codes live
   // in their own tables below (never serialized alongside the user).
   totpEnabledAt: timestamp('totp_enabled_at'),
-  // The org the user most recently opened — drives the post-login landing redirect
+  // The org the user most recently opened, drives the post-login landing redirect
   // (straight to this org instead of the picker). Null until they open one. Kept
   // FK-less on purpose (an `orgs` import here breaks Drizzle's relation inference via
   // a cycle): a stale value after the org is deleted or membership is lost is handled
-  // gracefully — the org layout's beforeLoad bounces non-members back to /orgs.
+  // gracefully, the org layout's beforeLoad bounces non-members back to /orgs.
   lastOrgId: uuid('last_org_id'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
@@ -62,7 +62,7 @@ export const emailVerificationTokens = pgTable('email_verification_tokens', {
 
 // Linked social logins (Google / GitHub). Multiple per user; users are matched to
 // existing accounts by VERIFIED email at link time, so a user can sign in with any
-// of their linked providers and/or email+password — all resolve to one user row.
+// of their linked providers and/or email+password, all resolve to one user row.
 export const oauthAccounts = pgTable(
   'oauth_accounts',
   {
@@ -73,7 +73,7 @@ export const oauthAccounts = pgTable(
     provider: text('provider').$type<'google' | 'github'>().notNull(),
     // The provider's stable user id (Google `sub`, GitHub numeric id as text).
     providerUserId: text('provider_user_id').notNull(),
-    // The (provider-verified) email this identity carried when linked — informational.
+    // The (provider-verified) email this identity carried when linked, informational.
     email: text('email').notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -141,7 +141,7 @@ export const twoFactorChallenges = pgTable(
   (t) => ({ tokenIdx: index().on(t.tokenHash) }),
 );
 
-// Relations — required so `db.query.sessions.findFirst({ with: { user: true } })` works.
+// Relations, required so `db.query.sessions.findFirst({ with: { user: true } })` works.
 export const usersRelations = relations(users, ({ many, one }) => ({
   sessions: many(sessions),
   emailVerificationTokens: many(emailVerificationTokens),

@@ -21,7 +21,7 @@ export const OrgResponse = z
     description: z.string().nullable(),
     website: z.string().nullable(),
     contactEmail: z.string().nullable(),
-    /** The caller's role in this org — drives admin-only UI. */
+    /** The caller's role in this org, drives admin-only UI. */
     role: z.enum(['admin', 'member']),
     hasLogo: z.boolean(),
     logoUpdatedAt: z.string().datetime().nullable(),

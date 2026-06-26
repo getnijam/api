@@ -42,14 +42,14 @@ export async function assertOrgAdmin(userId: string, orgId: string): Promise<Org
 /**
  * Throw 402 unless the org is on Pro. SSO is a Pro-only feature; this gate is
  * **always enforced** (independent of `BILLING_ENFORCED`) and re-checked on every
- * login, not just at config time — a Pro org that downgrades loses SSO immediately.
+ * login, not just at config time, a Pro org that downgrades loses SSO immediately.
  * Keyed purely on `plan`: a past-due/canceled org can't ingest anyway.
  */
 export function assertOrgPro(org: Org): void {
   if (org.plan !== 'pro') throw new HttpError(402, 'SSO_REQUIRES_PRO');
 }
 
-/** How many admins an org has — used to protect against removing/demoting the last one. */
+/** How many admins an org has, used to protect against removing/demoting the last one. */
 export async function countAdmins(orgId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
@@ -74,7 +74,7 @@ export type UserOrgMembership = {
   name: string;
   role: OrgRole;
   memberCount: number;
-  /** True when the user is the only admin — they must transfer/delete before leaving. */
+  /** True when the user is the only admin, they must transfer/delete before leaving. */
   isSoleAdmin: boolean;
 };
 
@@ -111,7 +111,7 @@ export async function listUserOrgMemberships(userId: string): Promise<UserOrgMem
 
 /**
  * The caller leaves an org (removes their own membership). Blocked with LAST_ADMIN if
- * they're the only admin — they must promote another admin or delete the org first.
+ * they're the only admin, they must promote another admin or delete the org first.
  */
 export async function leaveOrg(orgId: string, userId: string): Promise<void> {
   const membership = await getMembership(userId, orgId);
@@ -122,13 +122,13 @@ export async function leaveOrg(orgId: string, userId: string): Promise<void> {
   await db.delete(orgMembers).where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId)));
 }
 
-/** Number of projects in an org — gates org deletion (must be empty first). */
+/** Number of projects in an org, gates org deletion (must be empty first). */
 export async function countOrgProjects(orgId: string): Promise<number> {
   const [row] = await db.select({ n: count() }).from(projects).where(eq(projects.orgId, orgId));
   return Number(row?.n ?? 0);
 }
 
-/** Number of orgs this user has created — the per-user creation cap counts these. */
+/** Number of orgs this user has created, the per-user creation cap counts these. */
 export async function countOrgsCreatedBy(userId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
@@ -138,7 +138,7 @@ export async function countOrgsCreatedBy(userId: string): Promise<number> {
 }
 
 /**
- * Create an org and add the creator as its first member — atomically. Rejects
+ * Create an org and add the creator as its first member, atomically. Rejects
  * with 403 once the account has created `MAX_ORGS_PER_USER` orgs (anti-abuse;
  * always enforced, independent of `BILLING_ENFORCED`).
  */

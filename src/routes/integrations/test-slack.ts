@@ -45,7 +45,7 @@ export function registerTestOrgSlack(app: OpenAPIHono<AppEnv>): void {
     if (!channel) throw new HttpError(409, 'SLACK_NOT_CONNECTED');
 
     await postMessage(decryptBotToken(integration), channel, {
-      text: '✅ Nijam is connected to this channel — test runs will post here.',
+      text: '✅ Nijam is connected to this channel, test runs will post here.',
       blocks: [
         {
           type: 'section',

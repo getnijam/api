@@ -46,7 +46,7 @@ export const ProjectStats = z
     /** Branch of the most recent finalized run (not the project's default branch). */
     branch: z.string().nullable(),
     ciProvider: z.string().nullable(),
-    /** Repo slug + CI run URL of the most recent finalized run — lets the client
+    /** Repo slug + CI run URL of the most recent finalized run, lets the client
      *  link the branch out to the provider (github/gitlab) via gitBranchUrl. */
     repository: z.string().nullable(),
     ciRunUrl: z.string().nullable(),
@@ -58,7 +58,7 @@ export const RunBar = z
   .object({
     startedAt: z.string().datetime(),
     total: z.number().int(),
-    /** Disjoint passed (excludes flaky) — segments sum to `total`, as elsewhere. */
+    /** Disjoint passed (excludes flaky), segments sum to `total`, as elsewhere. */
     passed: z.number().int(),
     failed: z.number().int(),
     flaky: z.number().int(),
@@ -105,8 +105,8 @@ function toRunBar(r: Run): z.infer<typeof RunBar> {
   const flaky = r.statFlaky ?? 0;
   const skipped = r.statSkipped ?? 0;
   // statPassed is stored incl. flaky (so pass-rate counts flaky as a pass). The
-  // chart segments are the *disjoint* breakdown — passed + flaky + failed +
-  // skipped = total — matching CountDots / the run-detail summary.
+  // chart segments are the *disjoint* breakdown, passed + flaky + failed +
+  // skipped = total, matching CountDots / the run-detail summary.
   const passed = Math.max(0, (r.statPassed ?? Math.max(total - failed - skipped, 0)) - flaky);
   const durationSec = r.finishedAt
     ? Math.max(0, Math.round((r.finishedAt.getTime() - r.startedAt.getTime()) / 1000))
@@ -171,7 +171,7 @@ export function buildProjectRollup(recentRuns: Run[], totalRunCount: number): Pr
  * Optional run-date range shared by the test-list endpoints (explorer, flaky,
  * failing). When set, only finalized runs whose `startedAt` falls within the
  * range are aggregated (still bounded by each endpoint's recent-run window).
- * ISO-8601 datetimes — the frontend sends the day's start/end instants.
+ * ISO-8601 datetimes, the frontend sends the day's start/end instants.
  */
 export const TestDateRangeQuery = z.object({
   from: z.string().datetime().optional(),

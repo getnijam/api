@@ -14,7 +14,7 @@ const listSecretKeysRoute = createRoute({
   path: '/v1/orgs/{orgId}/secret-keys',
   operationId: 'listSecretKeys',
   tags: ['secret-keys'],
-  summary: "List an organization's secret keys (masked) — ingest keys are org-wide, read keys are per-user",
+  summary: "List an organization's secret keys (masked), ingest keys are org-wide, read keys are per-user",
   middleware: [requireAuth] as const,
   request: { params: z.object({ orgId: z.string().uuid() }) },
   responses: {
@@ -32,7 +32,7 @@ export function registerListSecretKeys(app: OpenAPIHono<AppEnv>): void {
 
     const keys = await db.query.secretKeys.findMany({
       // Ingest keys are shared across the org (CI credentials, team-managed); read
-      // keys are personal credentials — each user sees only the read (MCP) keys they
+      // keys are personal credentials, each user sees only the read (MCP) keys they
       // created, never another member's.
       where: and(
         eq(secretKeys.orgId, orgId),

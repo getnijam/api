@@ -1,7 +1,7 @@
-// Error-monitoring init — loaded FIRST (before any instrumented module) via the
+// Error-monitoring init, loaded FIRST (before any instrumented module) via the
 // `node --import ./dist/lib/instrument.js` start flag, so HTTP/DB auto-instrumentation
 // hooks. Events go to **Better Stack**, which ingests via the Sentry SDK. The DSN comes
-// from SENTRY_DSN (the API's own Better Stack source — set it on Railway for prod; in
+// from SENTRY_DSN (the API's own Better Stack source, set it on Railway for prod; in
 // `.env` for local). Unset → no init, no events. `dev` (`tsx watch`) never loads this
 // file (no `--import`), so local development is always a true no-op regardless.
 import './load-env.js';

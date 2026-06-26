@@ -33,7 +33,7 @@ const getRunFileTestsRoute = createRoute({
 async function presignArtifact(a: TestAttachment): Promise<z.infer<typeof ArtifactSummary>> {
   // Screenshots/videos render inline, so presign them upfront. A trace is opened
   // in the external viewer on click, so its URL is minted on demand (15 min) and
-  // never prefetched — url stays null here.
+  // never prefetched, url stays null here.
   const url =
     a.kind === 'trace'
       ? null

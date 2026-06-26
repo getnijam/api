@@ -24,7 +24,7 @@ export class OAuthLinkError extends Error {
 /**
  * Attach a provider identity to an **existing, signed-in** user (the "connect from
  * settings" flow). The provider's email must be **verified** AND **match the
- * account's email** — so every sign-in method for an account resolves to the same
+ * account's email**, so every sign-in method for an account resolves to the same
  * identity. Also refuses an identity already linked to a *different* user.
  */
 export async function linkProviderToUser(userId: string, identity: OAuthIdentity): Promise<void> {
@@ -46,7 +46,7 @@ export async function linkProviderToUser(userId: string, identity: OAuthIdentity
   });
   if (existing) {
     if (existing.userId !== userId) throw new OAuthLinkError('in_use');
-    return; // already linked to this user — no-op
+    return; // already linked to this user, no-op
   }
 
   await db.insert(oauthAccounts).values({
@@ -58,18 +58,18 @@ export async function linkProviderToUser(userId: string, identity: OAuthIdentity
 }
 
 /**
- * Resolve an OAuth identity to a Nijam user — **email is the identity key**:
+ * Resolve an OAuth identity to a Nijam user, **email is the identity key**:
  *
  * 1. Already-linked provider account → that user (works even if the provider later
  *    hides the email, e.g. GitHub private email).
  * 2. Else a user with the same email exists → link this provider to it (account merge).
  * 3. Else create a new user.
  *
- * Linking (2) or creating (3) requires a provider-**verified** email — this is what
+ * Linking (2) or creating (3) requires a provider-**verified** email, this is what
  * stops someone from claiming an existing account via an unverified social email.
  */
 export async function resolveOAuthLogin(identity: OAuthIdentity): Promise<User> {
-  // SSO-enforced orgs block social login for their verified domains — the user must go
+  // SSO-enforced orgs block social login for their verified domains, the user must go
   // through the IdP. Checked on the provider email (the common case).
   if (identity.email && (await isSsoEnforced(identity.email))) {
     throw new OAuthLoginError('sso_enforced');
@@ -111,7 +111,7 @@ export async function resolveOAuthLogin(identity: OAuthIdentity): Promise<User> 
     return existing;
   }
 
-  // 3. New user — the provider already verified the email, so mark it verified.
+  // 3. New user, the provider already verified the email, so mark it verified.
   const [created] = await db
     .insert(users)
     .values({

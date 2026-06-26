@@ -7,8 +7,8 @@ import { users } from './auth.js';
 // Secret credentials, authenticated via `Authorization: Bearer <token>`. The raw
 // token is shown once at creation; only its sha256 hash is stored (mirrors
 // sessions / org-invitation tokens). Keys come in two strictly separate kinds:
-// 'ingest' (CI uploads runs/results/traces — can never read) and 'read'
-// (integrations like the MCP server query test data — can never write), so a
+// 'ingest' (CI uploads runs/results/traces, can never read) and 'read'
+// (integrations like the MCP server query test data, can never write), so a
 // leaked CI key exposes no data and a leaked read key can't pollute it.
 export const secretKeys = pgTable(
   'secret_keys',
@@ -26,7 +26,7 @@ export const secretKeys = pgTable(
     kind: text('kind').$type<'ingest' | 'read'>().notNull().default('ingest'),
     name: text('name').notNull(),
     tokenHash: text('token_hash').notNull().unique(),
-    prefix: text('prefix').notNull(), // e.g. 'nij_sk_' — shown before the dots
+    prefix: text('prefix').notNull(), // e.g. 'nij_sk_', shown before the dots
     last4: text('last4').notNull(), // shown after the dots
     createdByUserId: uuid('created_by_user_id').references(() => users.id, {
       onDelete: 'set null',

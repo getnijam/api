@@ -91,7 +91,7 @@ export interface DispatchInput {
 /**
  * Post a Slack notification for a finalized run, if the run's org has Slack
  * connected and its rules match. **Soft-fail by contract**: this is called from
- * the reporter's finalize path, so it NEVER throws — a Slack/network error is
+ * the reporter's finalize path, so it NEVER throws, a Slack/network error is
  * captured to Sentry and flips the integration to `error` (for the UI), but the
  * reporter only ever sees its `ok:true`.
  */
@@ -112,7 +112,7 @@ export async function dispatchRunNotification(input: DispatchInput): Promise<voi
     if (branches.length > 0 && (!run.branch || !branches.includes(run.branch))) return;
 
     // Project override wins, else the org default. If neither is set there's no
-    // channel to post to — e.g. connected but a default channel was never *saved*
+    // channel to post to, e.g. connected but a default channel was never *saved*
     // (the "Send test message" button can post to a not-yet-saved selection, which
     // is why a test can succeed while run-completion posts silently do nothing).
     const channelId = projectSetting?.channelId ?? integration.defaultChannelId;

@@ -13,7 +13,7 @@ const route = createRoute({
   path: '/v1/orgs/{orgId}/integrations/slack/install',
   operationId: 'installOrgSlack',
   tags: ['integrations'],
-  summary: 'Begin Slack OAuth — returns the consent URL to redirect the admin to',
+  summary: 'Begin Slack OAuth, returns the consent URL to redirect the admin to',
   middleware: [requireAuth] as const,
   request: { params: z.object({ orgId: z.string().uuid() }) },
   responses: {

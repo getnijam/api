@@ -53,7 +53,7 @@ app.use(
 // Structured per-request logging (replaces hono/logger) → stdout + Better Stack (OTLP).
 app.use('*', requestLog);
 
-// Rate limiters — applied before the route handlers they guard.
+// Rate limiters, applied before the route handlers they guard.
 app.use('/v1/auth/signup', signupLimit);
 app.use('/v1/auth/login', loginLimit);
 app.use('/v1/auth/resend-verification', resendLimit);
@@ -73,13 +73,13 @@ registerSecretKeyRoutes(app);
 registerBillingRoutes(app);
 registerIntegrationRoutes(app);
 
-// OpenAPI spec — drives the frontend Hey API codegen.
+// OpenAPI spec, drives the frontend Hey API codegen.
 app.doc('/openapi.json', {
   openapi: '3.0.0',
   info: { title: 'Nijam API', version: '0.1.0' },
 });
 
-// Brand favicon for the docs page — served straight from ./public as a static file.
+// Brand favicon for the docs page, served straight from ./public as a static file.
 app.get('/favicon.svg', serveStatic({ root: './public' }));
 
 // Interactive, browsable API docs at /docs.
@@ -116,10 +116,10 @@ const server = serve({ fetch: app.fetch, port }, (info) => {
 });
 
 // Periodically mark abandoned runs (idle >1h) as 'canceled' so they don't sit on
-// "Running" forever — e.g. a sharded run whose post-matrix completion step never ran.
+// "Running" forever, e.g. a sharded run whose post-matrix completion step never ran.
 startStaleRunReaper();
 
-// Close the listening socket on shutdown so the port is released immediately —
+// Close the listening socket on shutdown so the port is released immediately -
 // this lets `tsx watch` restart cleanly without EADDRINUSE, and lets Fly.io
 // drain connections on deploy.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

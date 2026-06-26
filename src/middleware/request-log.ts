@@ -7,9 +7,9 @@ import type { AppEnv } from '../lib/types.js';
  * Per-request logging. Binds a request id + child logger onto the context (`c.get('log')`)
  * so handlers can emit semantic events, and writes one structured `http.request` line per
  * request with method/path/status/duration and the authenticated identity (userId/orgId
- * only — no email or other PII). Runs for every API route.
+ * only, no email or other PII). Runs for every API route.
  */
-// Health/uptime probes hit constantly — bind a logger for the handler but don't emit a
+// Health/uptime probes hit constantly, bind a logger for the handler but don't emit a
 // per-request line for them (they'd drown out everything useful).
 const QUIET_PATHS = new Set(['/health']);
 
@@ -23,7 +23,7 @@ export const requestLog: MiddlewareHandler<AppEnv> = async (c, next) => {
   try {
     await next();
   } finally {
-    // Guard (not `return` — that would swallow a thrown error before it reaches onError).
+    // Guard (not `return`, that would swallow a thrown error before it reaches onError).
     if (!QUIET_PATHS.has(c.req.path)) {
       const durationMs = Math.round(performance.now() - start);
       // `user` is set by requireAuth on protected routes (undefined on public/ingest ones).

@@ -39,7 +39,7 @@ export function registerFinalizeRun(app: OpenAPIHono<AppEnv>): void {
 
     // Sharded run (`--shard=i/N`): each shard finalizes independently, so record this
     // shard's index (idempotent set-add) and complete the clubbed run only once every
-    // shard has reported — Playwright tells us the total, so no extra step is needed.
+    // shard has reported, Playwright tells us the total, so no extra step is needed.
     // The set-add returns the post-update set (fresh count, race-safe) and bumps
     // updatedAt, keeping the run "fresh" for the stale-run reaper while shards finish.
     if (run.shardTotal) {

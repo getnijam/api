@@ -26,7 +26,7 @@ export function registerResendVerification(app: OpenAPIHono<AppEnv>): void {
 
     // Always return 204, regardless of whether the user exists or is already verified.
     if (user && !user.emailVerifiedAt) {
-      // Invalidate prior unused tokens — only one active token at a time.
+      // Invalidate prior unused tokens, only one active token at a time.
       await db
         .update(emailVerificationTokens)
         .set({ usedAt: new Date() })

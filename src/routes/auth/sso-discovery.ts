@@ -8,7 +8,7 @@ import type { AppEnv } from '../../lib/types.js';
 
 // Identity-first login: the web app asks for an email first, calls this to learn whether
 // that domain has SSO, and only shows a password field when it doesn't. Unauthenticated
-// (pre-login). Returns just a boolean — the same "does this domain use SSO" disclosure
+// (pre-login). Returns just a boolean, the same "does this domain use SSO" disclosure
 // every identity-first login (Google/Microsoft/Slack) makes.
 const SsoDiscoveryResponse = z
   .object({
@@ -41,7 +41,7 @@ export function registerSsoDiscovery(app: OpenAPIHono<AppEnv>): void {
     const conn = await findActiveConnectionByDomain(domain);
     if (!conn) return c.json({ available: false, enforced: false }, 200);
 
-    // Re-check the Pro gate — SSO is only offered to Pro orgs (matches /start).
+    // Re-check the Pro gate, SSO is only offered to Pro orgs (matches /start).
     const org = await db.query.orgs.findFirst({ where: eq(orgs.id, conn.orgId) });
     const available = Boolean(org && org.plan === 'pro');
     return c.json({ available, enforced: available && conn.enforced }, 200);

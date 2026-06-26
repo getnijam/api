@@ -5,7 +5,7 @@ import type { Project, SecretKey } from '../db/schema/index.js';
 import { generateToken, hashToken } from '../lib/crypto.js';
 
 /**
- * Token prefixes per key kind — visually distinguishable and secret-scanner
+ * Token prefixes per key kind, visually distinguishable and secret-scanner
  * friendly: `nij_sk_` ingest (CI uploads), `nij_rk_` read (MCP/integrations).
  * Stored on the row for masked display.
  */
@@ -61,7 +61,7 @@ export function keyAllowsProject(key: SecretKey, project: Project): boolean {
 const LAST_USED_THROTTLE_MS = 60_000;
 
 /**
- * Stamp a key's `last_used_at` on a successful auth. Fire-and-forget by design —
+ * Stamp a key's `last_used_at` on a successful auth. Fire-and-forget by design -
  * it never adds latency to, or fails, the request (a missed stamp only affects a
  * cosmetic "last used" label). Throttled to ≤1 write per key per minute so a
  * chatty client (an MCP agent, a multi-shard CI run) can't turn every request

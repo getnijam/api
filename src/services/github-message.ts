@@ -43,7 +43,7 @@ function frameworkIcon(framework: RunOutcome['framework']): string {
   return FRAMEWORK_ICON[framework ?? 'playwright'];
 }
 
-/** Flaky still merges green — only a hard failure turns the check red. */
+/** Flaky still merges green, only a hard failure turns the check red. */
 export function conclusionFor(status: RunDisplayStatus): CheckConclusion {
   return status === 'failed' ? 'failure' : 'success';
 }
@@ -66,7 +66,7 @@ function countLine(o: RunOutcome): string {
 /** The check run's output panel (Checks tab). */
 export function checkOutput(o: RunOutcome): CheckOutput {
   return {
-    title: `${LABEL[o.status]} — ${countLine(o)}`,
+    title: `${LABEL[o.status]}, ${countLine(o)}`,
     summary: `${ICON[o.status]} ${frameworkIcon(o.framework)} **${o.projectName}** · ${countLine(o)} · ${fmtDuration(o.durationSec)}\n\n[View full results on Nijam →](${o.runUrl})`,
   };
 }
@@ -82,7 +82,7 @@ export function buildComment(o: RunOutcome): string {
     .join(' · ');
   return [
     COMMENT_MARKER,
-    `### ${ICON[o.status]} Nijam — ${frameworkIcon(o.framework)} ${o.projectName}`,
+    `### ${ICON[o.status]} Nijam, ${frameworkIcon(o.framework)} ${o.projectName}`,
     '',
     `**${LABEL[o.status]}** · ${countLine(o)}`,
     '',

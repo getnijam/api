@@ -66,4 +66,5 @@ New routes live in `src/routes/<domain>/`, are registered via a `registerXxx(app
 - ❌ Introduce Redis / a job queue / microservices — Postgres only, monolith. ❌ Use S3 — R2 only.
 - ❌ Swallow errors in local try/catch. ❌ Add deps without confirming necessity. ❌ Write tests in v0.1 unless critical.
 - ❌ **Ternary hell** — never nest ternaries (`a ? b : c ? d : e`, or a ternary inside a branch); one `cond ? a : b` level max. Use a lookup object, an early-return helper, or `if`/`else`. ❌ **IIFEs** (`(() => { … })()`) — name the function and call it.
+- ❌ **Em dashes (`—`, U+2014) anywhere — never generate one.** Not in any user-facing string (error messages in `lib/errors.ts`, email templates, OpenAPI route `summary`/`description`, toasts) and not in code or comments. Use a comma, colon, parentheses, or two sentences instead; do not substitute an en dash (`–`) in prose. Hyphen-minus (`-`) is only for compound words, ranges, and IDs.
 - ❌ Change the error-envelope shape, stack choices, or these guard rails without asking.

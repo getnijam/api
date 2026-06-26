@@ -12,7 +12,7 @@ export const runs = pgTable(
     // running|passed|failed|timedout|interrupted|canceled. 'canceled' = abandoned
     // run auto-swept by the stale-run reaper (idle >1h, never finalized).
     status: text('status').notNull().default('running'),
-    // Set true as soon as a failing execution arrives — lets the dashboard show a
+    // Set true as soon as a failing execution arrives, lets the dashboard show a
     // running run as "Failing" (vs blue "Running") before it's finalized. Ignored
     // once the run reaches a terminal status.
     hadFailure: boolean('had_failure').notNull().default(false),
@@ -29,7 +29,7 @@ export const runs = pgTable(
 
     // Git identity
     commitSha: text('commit_sha'),
-    branch: text('branch'), // nullable — display "No Branch Info" when null; never store the literal
+    branch: text('branch'), // nullable, display "No Branch Info" when null; never store the literal
     prNumber: integer('pr_number'),
     repository: text('repository'),
     authorEmail: text('author_email'),
@@ -40,10 +40,10 @@ export const runs = pgTable(
     ciRunId: text('ci_run_id'),
     ciRunUrl: text('ci_run_url'),
 
-    // GitHub PR integration — set when the run's org has the GitHub App installed
+    // GitHub PR integration, set when the run's org has the GitHub App installed
     // and the run carries PR context. The check run is created "in progress" on run
     // start and updated to green/red on finalize; the comment is the sticky PR
-    // comment we update each run. Stored as text — GitHub ids are large integers we
+    // comment we update each run. Stored as text, GitHub ids are large integers we
     // only ever echo back to the GitHub API.
     githubCheckRunId: text('github_check_run_id'),
     githubCommentId: text('github_comment_id'),
@@ -75,7 +75,7 @@ export const testExecutions = pgTable(
   'test_executions',
   {
     // Client-provided id (from the reporter) so traces can be uploaded without a
-    // server round-trip. No defaultRandom — validated as a uuid at the route.
+    // server round-trip. No defaultRandom, validated as a uuid at the route.
     id: uuid('id').primaryKey(),
     runId: uuid('run_id')
       .notNull()
