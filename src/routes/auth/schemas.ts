@@ -119,7 +119,7 @@ export const TotpSetupResponse = z
   .object({ otpauthUri: z.string(), secret: z.string() })
   .openapi('TotpSetupResponse');
 
-/** Confirm setup (enable) or step-2 of login: a 6–8 digit TOTP code. */
+/** Confirm setup (enable) or step-2 of login: a 6-8 digit TOTP code. */
 export const TotpCodeBody = z
   .object({ code: z.string().min(6).max(10) })
   .openapi('TotpCodeBody');

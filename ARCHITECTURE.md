@@ -1,4 +1,4 @@
-# Nijam — Architecture & UI⇄API Integration
+# Nijam, Architecture & UI⇄API Integration
 
 > "Sentry for Playwright." Test-analytics platform across three codebases:
 > **`api`** (Hono + Drizzle + Neon, on Railway · `api.nijam.dev`),
@@ -10,8 +10,8 @@
 > **detail** with inline source + run history, **flaky-test** tracking (with a per-project **flakiness
 > trend**), **two org roles** (admin/member), **email/password + Google/GitHub social login** (in-house
 > auth, merge by verified email), destructive **deletes** (run / project / org, each with R2 cleanup),
-> two CI-facing **integrations** — **Slack notifications** (per-org workspace OAuth) and a **GitHub App**
-> (PR status checks + sticky PR comments), both with per-project mute/branch routing — and **plans &
+> two CI-facing **integrations**, **Slack notifications** (per-org workspace OAuth) and a **GitHub App**
+> (PR status checks + sticky PR comments), both with per-project mute/branch routing, and **plans &
 > billing** (Free / Pro **$20/mo + $0.001/test early-bird metered overage** via **Polar**, a Merchant of
 > Record). A separate **Starlight docs site** (`docs.nijam.dev`) documents the reporter, concepts,
 > integrations, and billing. Diagrams are Mermaid; render in VS Code (Markdown Preview Mermaid
@@ -37,12 +37,12 @@
 
 Three clients (browser SPA, CI reporter, external trace viewer), two app tiers (Vercel static / Railway
 Node), three managed backends (Neon / R2 / Resend). Note the browser and the trace viewer fetch **R2
-directly** via short-lived presigned URLs — bytes never proxy through the API on read.
+directly** via short-lived presigned URLs, bytes never proxy through the API on read.
 
 ```mermaid
 flowchart LR
   subgraph clients["Clients"]
-    browser["Browser — React SPA user"]
+    browser["Browser, React SPA user"]
     ci["CI runner + @nijam/pw-reporter"]
     viewer["trace.playwright.dev (external viewer)"]
   end
@@ -52,21 +52,21 @@ flowchart LR
   end
 
   subgraph railway["Railway · api.nijam.dev"]
-    api["Hono API — Node 22, OpenAPIHono"]
+    api["Hono API, Node 22, OpenAPIHono"]
   end
 
   subgraph managed["Managed data & services"]
-    neon[("Neon Postgres — Drizzle (ws Pool)")]
-    r2[("Cloudflare R2 — artifacts / avatars / logos")]
-    resend["Resend — transactional email"]
-    polar["Polar — Merchant of Record (Pro billing)"]
-    slack["Slack — workspace OAuth + chat.postMessage"]
-    github["GitHub App — checks + PR comments (octokit; JWT → installation token)"]
+    neon[("Neon Postgres, Drizzle (ws Pool)")]
+    r2[("Cloudflare R2, artifacts / avatars / logos")]
+    resend["Resend, transactional email"]
+    polar["Polar, Merchant of Record (Pro billing)"]
+    slack["Slack, workspace OAuth + chat.postMessage"]
+    github["GitHub App, checks + PR comments (octokit; JWT → installation token)"]
   end
 
   subgraph ops["Build & deploy"]
     gh["GitHub repos: api, web-app"]
-    gha["GitHub Actions — db-migrate"]
+    gha["GitHub Actions, db-migrate"]
   end
 
   browser -->|HTTPS static| web
@@ -98,7 +98,7 @@ flowchart LR
 **Cross-cutting facts.** Same registrable domain (`nijam.dev`) → session cookie is `SameSite=Lax`
 (still cross-**origin**, so CORS allows exactly `WEB_URL`). **Vercel PR previews** are the exception:
 when `PREVIEW_ORIGIN_REGEX` matches the request `Origin`, CORS echoes that origin too **and** the cookie
-is issued `SameSite=None; Secure` for that response — a preview is cross-**site** (a different
+is issued `SameSite=None; Secure` for that response, a preview is cross-**site** (a different
 registrable domain), so `Lax` wouldn't ride along; prod stays `Lax` (`lib/origins.ts` + `lib/cookies.ts`
 agree on what counts as a preview origin). R2 bucket is **private**; the only public read path is a
 presigned URL. `VITE_API_URL` is inlined at SPA **build** time. A separate **Starlight docs site** (its
@@ -113,7 +113,7 @@ services → stores. Errors always render the envelope `{ error: { code, message
 
 ```mermaid
 flowchart TD
-  req["HTTPS request"] --> cors["CORS — origin=WEB_URL, credentials=true"]
+  req["HTTPS request"] --> cors["CORS, origin=WEB_URL, credentials=true"]
   cors --> rl{"rate-limited path? (signup/login/resend/forgot)"}
   rl -->|yes| rlmw["hono-rate-limiter (in-memory)"] --> route
   rl -->|no| route["OpenAPIHono route match"]
@@ -129,11 +129,11 @@ flowchart TD
   sess --> handler["route handler"]
   key --> handler
 
-  cors -.->|"POST /v1/billing/webhook (raw body, no zod/auth)"| whk["validateEvent — Standard Webhooks signature"]
+  cors -.->|"POST /v1/billing/webhook (raw body, no zod/auth)"| whk["validateEvent, Standard Webhooks signature"]
   whk -->|bad sig| w403["403 UNAUTHORIZED"]
   whk --> handler
 
-  handler --> svc["services/* — org, secret-keys, run-detail, storage, email, verification, billing, polar"]
+  handler --> svc["services/*, org, secret-keys, run-detail, storage, email, verification, billing, polar"]
   svc --> db[("Neon (Drizzle)")]
   svc --> r2[("R2 (presign / put / get)")]
   svc --> mail["Resend"]
@@ -151,7 +151,7 @@ flowchart TD
 Every endpoint, grouped by OpenAPI tag and **colour-coded by auth**:
 🟢 public · 🔵 session cookie (`requireAuth`) · 🟠 ingest secret key (`requireIngestKey`) · 🟣 Polar webhook
 (Standard Webhooks signature). Within the 🔵 set, managing people/billing/org-settings and every
-destructive delete are **admin-only** (`assertOrgAdmin`) — see the access model below. `operationId` is
+destructive delete are **admin-only** (`assertOrgAdmin`), see the access model below. `operationId` is
 what drives the generated frontend client.
 
 ```mermaid
@@ -213,7 +213,7 @@ flowchart TB
     k_delete["DELETE /v1/orgs/:orgId/secret-keys/:keyId · deleteSecretKey"]
   end
 
-  subgraph runsR["runs — read (dashboard)"]
+  subgraph runsR["runs, read (dashboard)"]
     r_list["GET /v1/projects/:projectId/runs · listProjectRuns"]
     r_filters["GET /v1/projects/:projectId/runs/filters · getProjectRunFilters"]
     r_get["GET /v1/runs/:id · getRun"]
@@ -223,7 +223,7 @@ flowchart TB
     r_arturl["GET /v1/attachments/:attachmentId/url · getArtifactUrl"]
   end
 
-  subgraph runsI["runs — ingest (reporter)"]
+  subgraph runsI["runs, ingest (reporter)"]
     r_create["POST /v1/runs · createRun"]
     r_exec["POST /v1/runs/:id/executions · createExecutions"]
     r_artifact["POST /v1/runs/:id/executions/:eid/artifacts/:kind · uploadArtifact"]
@@ -276,10 +276,10 @@ admin. `getOrg`/`listOrgs` return the caller's `role` so the UI mirrors the gati
 nulls `estimateCents` for members. Ingest is scoped by the secret key's org/project via `keyAllowsProject`;
 a mismatch returns the resource's own 404. **Slack** follows the same model: reads
 (`getOrgSlackIntegration`, `getProjectSlackSettings`) are member-visible, every mutation is admin-only, and
-the **OAuth callback is the one public route** — CSRF-guarded by an HMAC-signed `state` re-asserted as an
+the **OAuth callback is the one public route**, CSRF-guarded by an HMAC-signed `state` re-asserted as an
 org admin. The bot token is **never** serialized to a client. **GitHub** mirrors this exactly (reads
 member-visible, mutations admin-only, the **App setup callback** the lone public route, an HMAC `state`
-re-asserted as admin) — but stores **no secret at all**: it's a GitHub **App**, so per-installation tokens
+re-asserted as admin), but stores **no secret at all**: it's a GitHub **App**, so per-installation tokens
 are minted on demand from the app private key and never persisted.
 
 ---
@@ -287,17 +287,17 @@ are minted on demand from the app private key and never persisted.
 ## 4. Data model
 
 Nineteen tables. **Social login** adds `oauth_accounts` (a user's linked Google/GitHub identities,
-unique on `(provider, provider_user_id)`) and makes `users.password_hash` **nullable** — email is the
+unique on `(provider, provider_user_id)`) and makes `users.password_hash` **nullable**, email is the
 identity key, so an OAuth login links to the existing user with the same **verified** email (or creates
 one). Orgs own everything; access is via the `org_members` join, which now carries a **role**
-(`admin`/`member`) — `org_invitations` carries the role to apply on accept. `orgs` also carries
-**plan/billing** state (Polar — plan, status, customer/subscription ids, and the current Pro
+(`admin`/`member`), `org_invitations` carries the role to apply on accept. `orgs` also carries
+**plan/billing** state (Polar, plan, status, customer/subscription ids, and the current Pro
 **billing-cycle** window) and `created_by_user_id` (the per-user org-creation cap), and `org_usage_periods`
 meters test-result usage per cycle (anniversary on Free, the Polar period on Pro). **Slack** adds two
 1:1 tables: `slack_integrations` (one workspace per org; the bot token is **AES-256-GCM encrypted** at
 rest, never the raw value) and `project_slack_settings` (per-project channel override, mute, and the
-**branch allow-list** — empty = every branch). **GitHub** adds two more 1:1 tables: `github_installations`
-(one **GitHub App** installation per org — installation id + the account it's on + the `postChecks`/
+**branch allow-list**, empty = every branch). **GitHub** adds two more 1:1 tables: `github_installations`
+(one **GitHub App** installation per org, installation id + the account it's on + the `postChecks`/
 `postComments` toggles; **no token is stored**, short-lived installation tokens are minted on demand from
 the app private key) and `project_github_settings` (per-project mute + branch allow-list, exactly like
 Slack's). `runs` already carried the **PR coordinates** (`pr_number`, `repository`, set by the reporter
@@ -495,14 +495,14 @@ flowchart LR
   subgraph build["Build time (manual: npm run gen:api)"]
     spec["api /openapi.json"]
     ots["@hey-api/openapi-ts"]
-    gen["src/client/* — types.gen, sdk.gen, @tanstack/react-query.gen"]
+    gen["src/client/*, types.gen, sdk.gen, @tanstack/react-query.gen"]
     spec --> ots --> gen
   end
 
   subgraph runtime["Runtime (browser)"]
     page["Route component / dialog"]
     rq["useQuery(xxxOptions) · useMutation(xxxMutation) · xxxQueryKey"]
-    sdk["@hey-api/client-fetch — baseUrl=VITE_API_URL, credentials:include"]
+    sdk["@hey-api/client-fetch, baseUrl=VITE_API_URL, credentials:include"]
     cookie["Cookie: nijam_session (HttpOnly, SameSite=Lax)"]
     err["error envelope → isApiError → form.setError / notify"]
     page --> rq --> sdk
@@ -576,7 +576,7 @@ flowchart LR
   end
 ```
 
-**Role gating (UI).** `useOrgRole(orgId)` (reads `getOrg`'s `role`) hides admin-only controls from members —
+**Role gating (UI).** `useOrgRole(orgId)` (reads `getOrg`'s `role`) hides admin-only controls from members -
 the Users invite/remove/role-change actions, Billing upgrade/portal + amounts, the org-settings form,
 integration connect/disconnect & settings (Slack & GitHub, org- and project-level), and the Danger-zone
 deletes (org / project / run). The API enforces the same with `assertOrgAdmin` (defence in depth).
@@ -616,7 +616,7 @@ sequenceDiagram
 
 `@nijam/pw-reporter` lifecycle. **Critical ordering** (learned the hard way): executions persist *before*
 artifacts upload, spec source uploads next (opt-out, on by default), and finalize runs last. Every call
-sends `Authorization: Bearer <secret key>`. The reporter is fail-soft — any step can fail without breaking CI.
+sends `Authorization: Bearer <secret key>`. The reporter is fail-soft, any step can fail without breaking CI.
 
 ```mermaid
 sequenceDiagram
@@ -626,7 +626,7 @@ sequenceDiagram
   participant DB as Neon
   participant S as R2
 
-  R->>A: onBegin · POST /v1/runs (Bearer key, shardIndex/shardTotal, ciRunId#attempt, branch/commitSha/prNumber/repository — CI-detected)
+  R->>A: onBegin · POST /v1/runs (Bearer key, shardIndex/shardTotal, ciRunId#attempt, branch/commitSha/prNumber/repository, CI-detected)
   A->>A: requireIngestKey → keyAllowsProject(project)
   A->>DB: INSERT … ON CONFLICT(project,group_key) DO NOTHING → get-or-create one run
   Note over R,A: every matrix shard converges on the SAME runId (clubbing)
@@ -640,18 +640,18 @@ sequenceDiagram
   Note over A: Pro org → API also pushes this batch's usage to Polar's meter (events.ingest, soft-fail, idempotent)
   loop each buffered artifact
     R->>A: POST /runs/:id/executions/:eid/artifacts/:kind (stream)
-    A->>S: putObject(artifactKey) — size-capped streaming
+    A->>S: putObject(artifactKey), size-capped streaming
     A->>DB: insert test_attachments row
   end
   opt uploadSource (on by default)
-    R->>A: onEnd · POST /v1/runs/:id/source { file, content } — each unique spec file, ≤256 KB
+    R->>A: onEnd · POST /v1/runs/:id/source { file, content }, each unique spec file, ≤256 KB
     A->>DB: INSERT spec_sources ON CONFLICT(run, file) DO NOTHING
   end
   R->>A: PATCH /v1/runs/:id (finalizeRun · requireIngestKey, shardIndex)
   A->>DB: add shard to shards_reported set
   Note over A,DB: stays 'running' until every shard reports
   A->>DB: last shard → derive stats from all executions, status=passed/failed, finishedAt
-  A->>A: dispatchRunNotification → Slack + dispatchRunFinalized → GitHub (check conclusion + sticky PR comment); both soft-fail, gated by branch allow-list (§11–12)
+  A->>A: dispatchRunNotification → Slack + dispatchRunFinalized → GitHub (check conclusion + sticky PR comment); both soft-fail, gated by branch allow-list (§11-12)
 ```
 
 ---
@@ -676,7 +676,7 @@ sequenceDiagram
   B->>V: open ?trace=<presigned R2 url>
   V->>S: GET trace.zip  (CORS: allow trace.playwright.dev)
   S-->>V: 200 trace bytes
-  Note over B,V: screenshots/videos differ — presigned inline at page load and rendered via img/video
+  Note over B,V: screenshots/videos differ, presigned inline at page load and rendered via img/video
 ```
 
 ---
@@ -715,24 +715,24 @@ sequenceDiagram
 ```
 
 **Plans & enforcement.** Free = 1,000 test-results/mo · 2 seats · 7-day retention; Pro = **$20/mo, 10,000
-included, then $0.001/test linear overage** (early-bird — half the standard $0.002; the $20 base is
+included, then $0.001/test linear overage** (early-bird, half the standard $0.002; the $20 base is
 unchanged) · ∞ seats · 90-day. `org_usage_periods` counts ingested
-executions per cycle — **anniversary** on Free, the **Polar subscription period** on Pro (mirrored into
+executions per cycle, **anniversary** on Free, the **Polar subscription period** on Pro (mirrored into
 `orgs.billing_cycle_start/end` by the webhook). `checkTestCap`/`seatUsage` gate **Free** ingest (402) and
 invites (402) **only when `BILLING_ENFORCED=true`** (off = count, never block); **Pro never blocks**. Metered
 overage is **live**: for Pro orgs the API pushes each stored batch to Polar's meter (`events.ingest`,
 soft-fail, idempotent), and the billing page shows a linear estimate (`proChargeCents = $20 + $0.001 ×
-overage`), billed in arrears by Polar. Billing **amounts and actions are admin-only** — `getOrgBilling` nulls
+overage`), billed in arrears by Polar. Billing **amounts and actions are admin-only**, `getOrgBilling` nulls
 `estimateCents` for members, and checkout/portal require `assertOrgAdmin`. The **per-user org-creation cap**
 (max 2, `created_by_user_id`) is **always** enforced. The billing **UI stays visible** regardless of the
-flag — that's how users upgrade before blocking turns on.
+flag, that's how users upgrade before blocking turns on.
 
 ---
 
 ## 11. Sequence: Slack connect & dispatch
 
 Connecting is an **org-admin OAuth round-trip**; the bot token is **AES-256-GCM encrypted** at rest and
-never returned to a client. Dispatch is wired into run **finalize** and is **soft-fail by contract** — it
+never returned to a client. Dispatch is wired into run **finalize** and is **soft-fail by contract**, it
 never affects ingestion. A post/auth failure flips the integration to `error` (for the UI) and reports to
 Sentry; the reporter only ever sees its own `ok`.
 
@@ -744,18 +744,18 @@ sequenceDiagram
   participant DB as Neon
   participant SL as Slack
 
-  Note over B,SL: Connect — OAuth, admin-only
+  Note over B,SL: Connect, OAuth, admin-only
   B->>A: POST /v1/orgs/:orgId/integrations/slack/install
   A->>A: assertOrgAdmin → HMAC-sign state(orgId)
-  A-->>B: { url } — Slack authorize URL
+  A-->>B: { url }, Slack authorize URL
   B->>SL: authorize the Nijam app
   SL->>A: GET /v1/integrations/slack/callback?code&state (public route)
   A->>A: verify HMAC state → re-assert org admin
-  A->>SL: oauth.v2.access — exchange code for bot token
+  A->>SL: oauth.v2.access, exchange code for bot token
   A->>DB: AES-256-GCM encrypt → upsert slack_integrations
   A-->>B: redirect → Slack settings (pick default channel)
 
-  Note over A,SL: Dispatch — on run finalize, soft-fail
+  Note over A,SL: Dispatch, on run finalize, soft-fail
   A->>DB: load slack_integrations + project_slack_settings
   A->>A: enabled? branch in allow-list (empty=all)? trigger matches?
   A->>DB: decrypt bot token (in-process only)
@@ -765,7 +765,7 @@ sequenceDiagram
 
 **Routing & gating.** The post target is the **project override channel** (`project_slack_settings.channelId`)
 or the **org default**; a project with `enabled=false` is muted. Trigger modes (`every` / `fail` /
-`failflaky` / `regression`) and the **branch allow-list** are both checked before sending — an empty list
+`failflaky` / `regression`) and the **branch allow-list** are both checked before sending, an empty list
 means every branch, and a run with no detected branch is skipped whenever a filter is set. Message
 **layout** (Block Kit / Classic) and **detail level** (compact / full) are org-level. All Slack config is
 **lazy** (`getSlackConfig()`); with the env unset the feature is inert (`503 SLACK_NOT_CONFIGURED`).
@@ -774,11 +774,11 @@ means every branch, and a run with no detected branch is skipped whenever a filt
 
 ## 12. Sequence: GitHub connect & dispatch
 
-Connecting is an **org-admin GitHub App install**. Unlike Slack there's **no secret at rest** — the App
+Connecting is an **org-admin GitHub App install**. Unlike Slack there's **no secret at rest**, the App
 mints short-lived, installation-scoped tokens on demand (octokit signs the app JWT, exchanges it for an
-installation token, and caches it). Dispatch happens twice — an **in-progress check** when a run starts on
+installation token, and caches it). Dispatch happens twice, an **in-progress check** when a run starts on
 a PR (from ingest) and the **check conclusion + a sticky PR comment** on finalize (beside the Slack
-dispatch in `run-completion`) — and is **soft-fail by contract**: a failure flips the installation to
+dispatch in `run-completion`), and is **soft-fail by contract**: a failure flips the installation to
 `error` (for the UI) and reports to Sentry, never affecting ingestion.
 
 ```mermaid
@@ -789,35 +789,35 @@ sequenceDiagram
   participant DB as Neon
   participant GH as GitHub
 
-  Note over B,GH: Connect — GitHub App install, admin-only
+  Note over B,GH: Connect, GitHub App install, admin-only
   B->>A: POST /v1/orgs/:orgId/integrations/github/install
   A->>A: assertOrgAdmin → HMAC-sign state(orgId) (key derived from app private key)
-  A-->>B: { url } — GitHub App install URL (app slug + state)
+  A-->>B: { url }, GitHub App install URL (app slug + state)
   B->>GH: install the Nijam App, choose repositories
   GH->>A: GET /v1/integrations/github/setup?installation_id&state (public route)
   A->>A: verify HMAC state → re-assert org admin
   A->>DB: upsert github_installations (installation id + account; NO token)
   A-->>B: redirect → GitHub settings (toggle checks / comments)
 
-  Note over A,GH: Dispatch — soft-fail, tokens minted on demand
+  Note over A,GH: Dispatch, soft-fail, tokens minted on demand
   Note over A,GH: on run start (PR) → dispatchRunStarted (from createRun)
   A->>GH: app JWT → installation token (on demand, cached) → checks.create(head_sha, in_progress)
   A->>DB: store runs.github_check_run_id
   Note over A,GH: on run finalize → dispatchRunFinalized (beside Slack)
-  A->>A: gate — connected? project enabled? branch in allow-list (empty = all)?
+  A->>A: gate, connected? project enabled? branch in allow-list (empty = all)?
   A->>GH: checks.update(conclusion = success for pass/flaky, failure for fail)
-  A->>GH: issues comment — upsert sticky comment for this PR → store runs.github_comment_id
+  A->>GH: issues comment, upsert sticky comment for this PR → store runs.github_comment_id
   A-->>A: on any failure → status=error + lastError + Sentry (ingestion unaffected)
 ```
 
 **Routing & gating.** A run is posted only when GitHub is configured, the org has an **installation**, the
 run carries a `repository`, the project isn't muted, and the run's branch is in the project's allow-list
-(empty = every branch; a run with no branch is skipped whenever a filter is set) — the same gate as Slack.
+(empty = every branch; a run with no branch is skipped whenever a filter is set), the same gate as Slack.
 Two **org-level toggles** act independently: **post checks** and **post comments**. The **status check** is
 posted on the **PR head SHA** (the reporter sends the real head commit, not GitHub's synthetic merge SHA),
 so it lands beside the other required checks; an already-open check is **always** concluded on finalize
 (even if "post checks" was turned off mid-run) so it never sticks on "in progress". The **comment** needs a
-`prNumber` and is **sticky per (project, PR)** — the prior run's comment id is reused and edited in place,
+`prNumber` and is **sticky per (project, PR)**, the prior run's comment id is reused and edited in place,
 so a PR carries one rolling result comment instead of a pile. The check-run id and comment id live on
 `runs`. All GitHub config is **lazy** (`getGitHubConfig()`); with the env unset the feature is inert
 (`503 GITHUB_NOT_CONFIGURED`).
@@ -829,4 +829,4 @@ All matrix shards of one CI workflow **club into a single run**: `createRun` get
 `(project, group_key=ciRunId#attempt)`, executions are stamped with `shard_index`, run stats are derived
 from the merged executions, and the run finalizes only once every shard reports. Each attempt shows a
 `shard i/N` chip; the run shows an `N shards` badge. (Earlier the `finalizeRun` ingest call was
-unauthenticated — that gap is now closed with `requireIngestKey`.)
+unauthenticated, that gap is now closed with `requireIngestKey`.)

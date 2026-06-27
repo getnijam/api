@@ -4,7 +4,7 @@ name: DB migrate
 # Runs on pushes to main that change the migrations (or this workflow), and
 # on demand via "Run workflow".
 #
-# Required repo secret: DATABASE_URL — the production Neon connection string
+# Required repo secret: DATABASE_URL, the production Neon connection string
 # (Settings → Secrets and variables → Actions). drizzle-kit reads it from the
 # environment (drizzle.config.ts falls back to process.env when no .env exists).
 on:

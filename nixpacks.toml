@@ -2,7 +2,7 @@
 #
 # The service sets NODE_ENV=production (needed at RUNTIME for secure, cross-site
 # cookies). Railway injects that at BUILD time too, which makes a plain `npm ci`
-# omit devDependencies — so the build tool (tsc) goes missing and `npm run build`
+# omit devDependencies, so the build tool (tsc) goes missing and `npm run build`
 # fails with "tsc: not found". `--include=dev` forces dev deps back in for the
 # build regardless of NODE_ENV; they're only used to compile, not at runtime.
 [phases.install]

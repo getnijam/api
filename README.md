@@ -1,6 +1,6 @@
 # nijam-api
 
-Backend for **Nijam** — a Playwright test analytics platform. Hono + Drizzle + Neon Postgres.
+Backend for **Nijam**, a Playwright test analytics platform. Hono + Drizzle + Neon Postgres.
 
 License: BSL 1.1. See [`../plans/CLAUDE_API.md`](../plans/CLAUDE_API.md) for full conventions and [`../plans/AUTH_SPEC.md`](../plans/AUTH_SPEC.md) for the auth spec.
 
@@ -35,7 +35,7 @@ All under `/v1/auth`. Errors use the standard envelope (`{ error: { code, messag
 | `POST` | `/login` | `200 { user }` + `Set-Cookie: nijam_session` |
 | `POST` | `/logout` | `204` |
 | `POST` | `/verify-email` | `200 { verified: true }` |
-| `POST` | `/resend-verification` | `204` (always — never leaks account existence) |
+| `POST` | `/resend-verification` | `204` (always, never leaks account existence) |
 | `GET` | `/me` | `200 { user }` \| `401` |
 
 The OpenAPI spec is served at `/openapi.json` and drives the frontend's Hey API codegen.
@@ -46,7 +46,7 @@ The OpenAPI spec is served at `/openapi.json` and drives the frontend's Hey API 
 src/
   index.ts            # app entry, CORS, rate limiters, route registration, error handlers
   db/
-    client.ts         # Drizzle + Neon (serverless Pool — supports transactions)
+    client.ts         # Drizzle + Neon (serverless Pool, supports transactions)
     schema/auth.ts     # users, sessions, email_verification_tokens (+ relations)
   lib/                 # errors (envelope + codes), crypto, cookies, types, user
   middleware/          # require-auth, rate-limit
