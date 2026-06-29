@@ -218,6 +218,13 @@
       "when": 1782110491150,
       "tag": "0030_sso_enforced",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1782745347485,
+      "tag": "0031_add_rerun_clubbing",
+      "breakpoints": true
     }
   ]
 }

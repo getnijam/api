@@ -229,6 +229,7 @@ flowchart TB
     r_artifact["POST /v1/runs/:id/executions/:eid/artifacts/:kind · uploadArtifact"]
     r_uploadsrc["POST /v1/runs/:id/source · uploadRunSource"]
     r_finalize["PATCH /v1/runs/:id · finalizeRun"]
+    r_failed["GET /v1/projects/:projectId/failed-tests · getFailedTests (identifiers only)"]
   end
 
   subgraph billingT["billing (Polar)"]
@@ -262,7 +263,7 @@ flowchart TB
 
   class a_signup,a_login,a_verify,a_resend,a_forgot,a_reset,a_oauthstart,a_oauthcb,s_avatar,s_logo,i_preview,g_cb,gh_cb pub;
   class a_me,a_updme,a_logout,a_avup,a_avdel,o_list,o_create,o_get,o_update,o_delete,o_logoup,o_logodel,o_members,o_rmmember,o_rolechg,o_invlist,o_invcreate,o_invrevoke,i_accept,o_billing,o_checkout,o_portal,p_create,p_list,p_get,p_update,p_delete,p_tests,p_test,p_flaky,p_flakytrend,k_list,k_create,k_delete,r_list,r_filters,r_get,r_delete,r_filetests,r_source,r_arturl,g_get,g_install,g_update,g_disc,g_chan,g_test,g_pget,g_pput,gh_get,gh_install,gh_update,gh_disc,gh_repos,gh_pget,gh_pput sess;
-  class r_create,r_exec,r_artifact,r_uploadsrc,r_finalize ingest;
+  class r_create,r_exec,r_artifact,r_uploadsrc,r_finalize,r_failed ingest;
   class b_webhook webhook;
 ```
 
@@ -274,7 +275,10 @@ billing (checkout / portal + seeing amounts), org settings (update / logo), and 
 delete** (run, project, org). An org always keeps ≥ 1 admin (`LAST_ADMIN`); the creator is seeded as
 admin. `getOrg`/`listOrgs` return the caller's `role` so the UI mirrors the gating, and `getOrgBilling`
 nulls `estimateCents` for members. Ingest is scoped by the secret key's org/project via `keyAllowsProject`;
-a mismatch returns the resource's own 404. **Slack** follows the same model: reads
+a mismatch returns the resource's own 404. Ingest keys are otherwise **write-only**, with **one
+deliberate exception**: `getFailedTests` (`GET /v1/projects/:projectId/failed-tests`) is ingest-key
+authed and returns **only failed-test identifiers** (testId/file/line/title) for a `ciRunId`'s prior
+run, so CI can re-run just the failures with the key it already holds (no traces or other data leak). **Slack** follows the same model: reads
 (`getOrgSlackIntegration`, `getProjectSlackSettings`) are member-visible, every mutation is admin-only, and
 the **OAuth callback is the one public route**, CSRF-guarded by an HMAC-signed `state` re-asserted as an
 org admin. The bot token is **never** serialized to a client. **GitHub** mirrors this exactly (reads
@@ -408,6 +412,8 @@ erDiagram
     text githubCommentId "sticky PR comment id"
     text groupKey "ciRunId#attempt (shard club)"
     int shardTotal
+    int ciRunAttempt "re-run attempt (UI clubbing by ciRunId)"
+    boolean partialRerun "ran only the prior attempt's failed tests"
     int statTotal
     int statPassed "incl. flaky"
     int statFailed
@@ -830,3 +836,17 @@ All matrix shards of one CI workflow **club into a single run**: `createRun` get
 from the merged executions, and the run finalizes only once every shard reports. Each attempt shows a
 `shard i/N` chip; the run shows an `N shards` badge. (Earlier the `finalizeRun` ingest call was
 unauthenticated, that gap is now closed with `requireIngestKey`.)
+
+### Re-run clubbing (retry only the failures)
+A re-run is a **new run with the same `ciRunId` and a higher `ci_run_attempt`** (so a distinct
+`group_key`, never merged in storage). Two layers sit on top:
+- **Fetch what failed**: before a retry, CI calls `getFailedTests` (ingest-key authed) for the prior
+  attempt and gets each failed test's stable id + `file:line`; a reporter CLI (`nijam-pw fetch-failed`,
+  pytest/vitest equivalents) turns that into a framework-native filter so the retry runs **only those**.
+  The retry's run is flagged `partial_rerun` and clubs under the original `ciRunId` (on GitHub the same
+  `GITHUB_RUN_ID` does this automatically; other CIs pin it via `NIJAM_RUN_GROUP`/`NIJAM_RUN_ATTEMPT`).
+- **Club on the UI** (read-side only): `listProjectRuns` paginates over **groups** (`coalesce(ci_run_id,
+  id)`), and `getRun` attaches a `group` block with every attempt + a **rolled-up** status
+  (`services/run-group.ts`): a test's outcome is its status in the latest attempt that ran it, a test
+  that failed then later passed is `recovered`, so a green retry flips the group to passed/flaky. Storage
+  is untouched; clubbing is computed at read time.

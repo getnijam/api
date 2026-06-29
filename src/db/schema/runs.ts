@@ -39,6 +39,15 @@ export const runs = pgTable(
     ciProvider: text('ci_provider'),
     ciRunId: text('ci_run_id'),
     ciRunUrl: text('ci_run_url'),
+    // Re-run attempt of this CI run (GITHUB_RUN_ATTEMPT, or assigned by the
+    // fetch-failed CLI on CIs without one). First-class column (the attempt is also
+    // folded into group_key) so attempts of one ciRunId order/group for the clubbed
+    // UI view. Null for non-CI runs.
+    ciRunAttempt: integer('ci_run_attempt'),
+    // True when this run re-executed only a filtered subset (the previous attempt's
+    // failed tests), set by the reporter via NIJAM_RERUN. Drives the "re-run of
+    // failed" UI tag; the run's own stats still reflect only what it ran.
+    partialRerun: boolean('partial_rerun').notNull().default(false),
 
     // GitHub PR integration, set when the run's org has the GitHub App installed
     // and the run carries PR context. The check run is created "in progress" on run
@@ -68,6 +77,8 @@ export const runs = pgTable(
     // Correlation key for shard clubbing. NULL group_key rows are distinct, so
     // only CI runs dedup; createRun upserts on this.
     groupKeyUnique: unique().on(t.projectId, t.groupKey),
+    // Lookup all attempts of one CI run, for the clubbed UI view + fetch-failed.
+    ciRunIdx: index().on(t.projectId, t.ciRunId),
   }),
 );
 

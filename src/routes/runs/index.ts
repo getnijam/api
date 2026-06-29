@@ -4,6 +4,7 @@ import { registerCreateRun } from './create-run.js';
 import { registerFinalizeRun } from './finalize-run.js';
 import { registerCompleteRun } from './complete-run.js';
 import { registerCreateExecutions } from './create-executions.js';
+import { registerGetFailedTests } from './get-failed-tests.js';
 import { registerUploadArtifact } from './upload-artifact.js';
 import { registerListRuns } from './list-runs.js';
 import { registerListRunFilters } from './list-run-filters.js';
@@ -23,6 +24,8 @@ export function registerRunRoutes(app: OpenAPIHono<AppEnv>): void {
   registerCreateExecutions(app);
   registerUploadArtifact(app);
   registerUploadRunSource(app);
+  // Fetch the prior run's failed tests (ingest-key authed; identifiers only).
+  registerGetFailedTests(app);
   // Read (session-authed, membership-scoped)
   registerListRunFilters(app);
   registerListRuns(app);

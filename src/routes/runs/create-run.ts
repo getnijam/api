@@ -41,7 +41,12 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
     // shard inserts the run and the rest get the same id back. `<ciRunId>#<attempt>`
     // keeps re-runs (same run id, new attempt) separate. No CI id → null key →
     // one run per process (NULLs are distinct in the unique index).
-    const groupKey = body.ciRunId ? `${body.ciRunId}#${body.ciRunAttempt ?? '1'}` : null;
+    const attempt = body.ciRunAttempt ?? '1';
+    const groupKey = body.ciRunId ? `${body.ciRunId}#${attempt}` : null;
+    // First-class attempt column for ordering/grouping attempts of one ciRunId in
+    // the clubbed UI view. Parse the string the CI env provides; null when non-CI
+    // or unparseable (grouping then falls back to startedAt order).
+    const ciRunAttempt = body.ciRunId ? Number.parseInt(attempt, 10) || null : null;
 
     const [inserted] = await db
       .insert(runs)
@@ -58,6 +63,8 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
         ciProvider: body.ciProvider,
         ciRunId: body.ciRunId,
         ciRunUrl: body.ciRunUrl,
+        ciRunAttempt,
+        partialRerun: body.partialRerun ?? false,
         groupKey,
         shardTotal: body.shardTotal,
       })
