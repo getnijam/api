@@ -15,6 +15,8 @@ export const CreateRunBody = z
     repository: z.string().optional(),
     authorEmail: z.string().optional(),
     authorName: z.string().optional(),
+    // Who triggered the CI run (actor login), distinct from the commit author.
+    triggeredBy: z.string().optional(),
     ciProvider: z.string().optional(),
     ciRunId: z.string().optional(),
     ciRunUrl: z.string().optional(),
@@ -22,6 +24,10 @@ export const CreateRunBody = z
     // matrix shard of one CI run joins the same Nijam run; shardTotal/shardIndex
     // come from Playwright's `config.shard`.
     ciRunAttempt: z.string().optional(),
+    // True when the reporter ran only the previous attempt's failed tests (set via
+    // NIJAM_RERUN by the fetch-failed CLI). Surfaces as the "re-run of failed" tag.
+    // A real boolean from the reporter (not z.coerce, which would map "false" → true).
+    partialRerun: z.boolean().optional(),
     shardIndex: z.number().int().optional(),
     shardTotal: z.number().int().optional(),
   })
@@ -60,6 +66,35 @@ export const CompleteRunBody = z
 export const CompleteRunResponse = z
   .object({ ok: z.literal(true), completed: z.boolean() })
   .openapi('CompleteRunResponse');
+
+// ---- Failed-tests fetch (re-run only what failed) ----
+
+/** One failed test's identifiers, enough for any runner to filter to it. */
+export const FailedTestIdentifier = z
+  .object({
+    /** Stable unique id (Playwright test.id, pytest nodeid, vitest task id). */
+    testId: z.string(),
+    /** Spec file (repo- or git-root-relative). */
+    file: z.string(),
+    /** 1-based source line of the test definition; null if not captured. */
+    line: z.number().int().nullable(),
+    title: z.string(),
+    titlePath: z.array(z.string()),
+    /** Playwright project name (null for pytest/vitest). */
+    projectName: z.string().nullable(),
+  })
+  .openapi('FailedTestIdentifier');
+
+export const FailedTestsResponse = z
+  .object({
+    /** The prior run these failures came from; null when there is no prior run. */
+    runId: z.string().uuid().nullable(),
+    ciRunId: z.string(),
+    /** The prior run's attempt number; null when unknown / no prior run. */
+    attempt: z.number().int().nullable(),
+    tests: z.array(FailedTestIdentifier),
+  })
+  .openapi('FailedTestsResponse');
 
 const ExecutionInput = z.object({
   id: z.string().uuid(),
@@ -137,6 +172,9 @@ export const RunSummary = z
     repository: z.string().nullable(),
     authorEmail: z.string().nullable(),
     authorName: z.string().nullable(),
+    /** Who triggered the CI run (actor login, may be a bot); null off-CI. Distinct
+     *  from authorEmail/authorName, which are the last commit's author. */
+    triggeredBy: z.string().nullable(),
     ciProvider: z.string().nullable(),
     ciRunId: z.string().nullable(),
     ciRunUrl: z.string().nullable(),
@@ -145,6 +183,17 @@ export const RunSummary = z
     stats: RunStats,
     /** Number of CI matrix shards clubbed into this run; null/1 = not sharded. */
     shardTotal: z.number().int().nullable(),
+    /** Attempt number of this run within its CI run (re-run clubbing); null = non-CI. */
+    ciRunAttempt: z.number().int().nullable(),
+    /** True when this run re-ran only the previous attempt's failed tests. */
+    partialRerun: z.boolean(),
+    /** Attempts clubbed under this CI run (re-runs); 1 for a standalone run. */
+    attemptCount: z.number().int(),
+    /**
+     * Status rolled up across all attempts of this CI run (passed/failed/flaky/
+     * running). Null for a standalone run, the client uses the run's own status.
+     */
+    rolledUpStatus: z.string().nullable(),
     createdAt: z.string().datetime(),
   })
   .openapi('RunSummary');
@@ -199,11 +248,54 @@ export const RunAggregate = z
   })
   .openapi('RunAggregate');
 
+// ---- Clubbed re-run attempts (one CI run's attempts grouped for the UI) ----
+
+/** One attempt within a clubbed CI run, summarised for the attempt switcher. */
+export const RunAttemptSummary = z
+  .object({
+    runId: z.string().uuid(),
+    attempt: z.number().int().nullable(),
+    status: z.string(),
+    startedAt: z.string().datetime(),
+    finishedAt: z.string().datetime().nullable(),
+    /** True when this attempt re-ran only the previous attempt's failed tests. */
+    partialRerun: z.boolean(),
+    stats: RunStats,
+  })
+  .openapi('RunAttemptSummary');
+
+/** Rolled-up counts across all attempts; `recovered` = failed then later passed. */
+export const RunGroupRollup = z
+  .object({
+    total: z.number().int(),
+    passed: z.number().int(),
+    failed: z.number().int(),
+    flaky: z.number().int(),
+    skipped: z.number().int(),
+    recovered: z.number().int(),
+  })
+  .openapi('RunGroupRollup');
+
+export const RunGroup = z
+  .object({
+    ciRunId: z.string(),
+    /** Rolled-up status across attempts (passed/failed/flaky/running). */
+    status: z.string(),
+    attempts: z.array(RunAttemptSummary),
+    rolledUp: RunGroupRollup,
+  })
+  .openapi('RunGroup');
+
 export const RunDetailResponse = z
   .object({
     run: RunSummary,
     summary: RunAggregate,
     files: z.array(RunFileSummary),
+    /**
+     * Present only when this run is one attempt of a clubbed CI run (a re-run
+     * happened). Carries every attempt + the cross-attempt rolled-up outcome.
+     */
+    group: RunGroup.nullable(),
   })
   .openapi('RunDetailResponse');
 
@@ -258,20 +350,34 @@ export const ArtifactUrlResponse = z.object({ url: z.string() }).openapi('Artifa
 
 // ---- Serializers (DB row -> response shape) ----
 
-export function serializeRun(run: Run, projectName: string): z.infer<typeof RunSummary> {
-  const stats =
-    run.statTotal === null
-      ? null
-      : {
-          total: run.statTotal,
-          // statPassed is stored incl. flaky (so buildProjectRollup's pass-rate
-          // counts flaky as a pass). The API exposes the *disjoint* breakdown -
-          // matching buildRunDetail's summary, so the UI never re-derives it.
-          passed: Math.max(0, (run.statPassed ?? 0) - (run.statFlaky ?? 0)),
-          failed: run.statFailed ?? 0,
-          skipped: run.statSkipped ?? 0,
-          flaky: run.statFlaky ?? 0,
-        };
+/**
+ * Disjoint stat breakdown from a run's stored columns. statPassed is stored incl.
+ * flaky (so buildProjectRollup's pass-rate counts flaky as a pass); the API exposes
+ * the *disjoint* breakdown - matching buildRunDetail's summary, so the UI never
+ * re-derives it. Null until the run is finalized.
+ */
+export function disjointStats(run: Run): z.infer<typeof RunStats> {
+  if (run.statTotal === null) return null;
+  return {
+    total: run.statTotal,
+    passed: Math.max(0, (run.statPassed ?? 0) - (run.statFlaky ?? 0)),
+    failed: run.statFailed ?? 0,
+    skipped: run.statSkipped ?? 0,
+    flaky: run.statFlaky ?? 0,
+  };
+}
+
+/** Extra clubbing fields, overriding the standalone defaults (attemptCount 1, no rollup). */
+export interface RunSummaryExtra {
+  attemptCount?: number;
+  rolledUpStatus?: string | null;
+}
+
+export function serializeRun(
+  run: Run,
+  projectName: string,
+  extra?: RunSummaryExtra,
+): z.infer<typeof RunSummary> {
   return {
     id: run.id,
     projectId: run.projectId,
@@ -285,14 +391,31 @@ export function serializeRun(run: Run, projectName: string): z.infer<typeof RunS
     repository: run.repository,
     authorEmail: run.authorEmail,
     authorName: run.authorName,
+    triggeredBy: run.triggeredBy,
     ciProvider: run.ciProvider,
     ciRunId: run.ciRunId,
     ciRunUrl: run.ciRunUrl,
     startedAt: run.startedAt.toISOString(),
     finishedAt: run.finishedAt ? run.finishedAt.toISOString() : null,
-    stats,
+    stats: disjointStats(run),
     shardTotal: run.shardTotal,
+    ciRunAttempt: run.ciRunAttempt,
+    partialRerun: run.partialRerun,
+    attemptCount: extra?.attemptCount ?? 1,
+    rolledUpStatus: extra?.rolledUpStatus ?? null,
     createdAt: run.createdAt.toISOString(),
+  };
+}
+
+export function serializeRunAttempt(run: Run): z.infer<typeof RunAttemptSummary> {
+  return {
+    runId: run.id,
+    attempt: run.ciRunAttempt,
+    status: run.status,
+    startedAt: run.startedAt.toISOString(),
+    finishedAt: run.finishedAt ? run.finishedAt.toISOString() : null,
+    partialRerun: run.partialRerun,
+    stats: disjointStats(run),
   };
 }
 
