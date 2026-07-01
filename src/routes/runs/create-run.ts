@@ -60,6 +60,7 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
         repository: body.repository,
         authorEmail: body.authorEmail,
         authorName: body.authorName,
+        triggeredBy: body.triggeredBy,
         ciProvider: body.ciProvider,
         ciRunId: body.ciRunId,
         ciRunUrl: body.ciRunUrl,

@@ -34,6 +34,10 @@ export const runs = pgTable(
     repository: text('repository'),
     authorEmail: text('author_email'),
     authorName: text('author_name'),
+    // Who kicked off the CI run (the actor/triggerer), distinct from the commit
+    // author above. A username/login from GITHUB_ACTOR / GITLAB_USER_* /
+    // CIRCLE_USERNAME (may be a bot, e.g. `github-actions[bot]`); null off-CI.
+    triggeredBy: text('triggered_by'),
 
     // CI identity
     ciProvider: text('ci_provider'),

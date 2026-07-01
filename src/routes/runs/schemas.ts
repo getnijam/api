@@ -15,6 +15,8 @@ export const CreateRunBody = z
     repository: z.string().optional(),
     authorEmail: z.string().optional(),
     authorName: z.string().optional(),
+    // Who triggered the CI run (actor login), distinct from the commit author.
+    triggeredBy: z.string().optional(),
     ciProvider: z.string().optional(),
     ciRunId: z.string().optional(),
     ciRunUrl: z.string().optional(),
@@ -170,6 +172,9 @@ export const RunSummary = z
     repository: z.string().nullable(),
     authorEmail: z.string().nullable(),
     authorName: z.string().nullable(),
+    /** Who triggered the CI run (actor login, may be a bot); null off-CI. Distinct
+     *  from authorEmail/authorName, which are the last commit's author. */
+    triggeredBy: z.string().nullable(),
     ciProvider: z.string().nullable(),
     ciRunId: z.string().nullable(),
     ciRunUrl: z.string().nullable(),
@@ -386,6 +391,7 @@ export function serializeRun(
     repository: run.repository,
     authorEmail: run.authorEmail,
     authorName: run.authorName,
+    triggeredBy: run.triggeredBy,
     ciProvider: run.ciProvider,
     ciRunId: run.ciRunId,
     ciRunUrl: run.ciRunUrl,
