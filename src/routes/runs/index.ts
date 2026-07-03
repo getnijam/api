@@ -11,6 +11,7 @@ import { registerListRunFilters } from './list-run-filters.js';
 import { registerGetRun } from './get-run.js';
 import { registerDeleteRun } from './delete-run.js';
 import { registerGetRunFileTests } from './get-run-file-tests.js';
+import { registerGetRunTimeline } from './get-run-timeline.js';
 import { registerGetArtifactUrl } from './get-artifact-url.js';
 import { registerUploadRunSource } from './upload-source.js';
 import { registerGetRunSource } from './get-source.js';
@@ -32,6 +33,7 @@ export function registerRunRoutes(app: OpenAPIHono<AppEnv>): void {
   registerGetRun(app);
   registerDeleteRun(app);
   registerGetRunFileTests(app);
+  registerGetRunTimeline(app);
   registerGetArtifactUrl(app);
   registerGetRunSource(app);
 }

@@ -345,6 +345,51 @@ export const RunFileTestsResponse = z
   .object({ file: z.string(), tests: z.array(TestCase) })
   .openapi('RunFileTestsResponse');
 
+// ---- Timeline (browser project -> shard lane -> per-file Gantt bars) ----
+
+export const RunTimelineBar = z
+  .object({
+    file: z.string(),
+    offsetMs: z.number().int(),
+    durationMs: z.number().int(),
+    status: z.enum(['passed', 'failed', 'flaky', 'skipped']),
+    total: z.number().int(),
+    passed: z.number().int(),
+    failed: z.number().int(),
+    flaky: z.number().int(),
+    skipped: z.number().int(),
+    retried: z.boolean(),
+    startedAt: z.string().datetime(),
+  })
+  .openapi('RunTimelineBar');
+
+export const RunTimelineLane = z
+  .object({
+    /** CI matrix shard that ran this lane; null = not sharded. */
+    shardIndex: z.number().int().nullable(),
+    bars: z.array(RunTimelineBar),
+  })
+  .openapi('RunTimelineLane');
+
+export const RunTimelineGroup = z
+  .object({
+    /** Playwright project (browser); null for non-Playwright or legacy runs. */
+    projectName: z.string().nullable(),
+    machineCount: z.number().int(),
+    fileCount: z.number().int(),
+    lanes: z.array(RunTimelineLane),
+  })
+  .openapi('RunTimelineGroup');
+
+export const RunTimelineResponse = z
+  .object({
+    startedAt: z.string().datetime(),
+    finishedAt: z.string().datetime().nullable(),
+    wallMs: z.number().int(),
+    groups: z.array(RunTimelineGroup),
+  })
+  .openapi('RunTimelineResponse');
+
 /** A freshly-minted, short-lived (15 min) presigned URL for one artifact. */
 export const ArtifactUrlResponse = z.object({ url: z.string() }).openapi('ArtifactUrlResponse');
 
