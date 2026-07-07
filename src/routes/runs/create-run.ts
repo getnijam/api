@@ -87,10 +87,12 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
     // (fire-and-forget, soft-fail, never blocks ingestion).
     if (inserted) void dispatchRunStarted({ run: inserted, project });
 
-    // The run's dashboard URL, returned so the reporter can print a clickable link
-    // in CI/terminal logs. WEB_URL is the same origin used for email/Slack links.
+    // A short run link, returned so the reporter can print a clickable line in CI
+    // logs without the long 3-UUID path (GitHub truncates that). `/r/:runId` is a
+    // web route that resolves the run's org/project and redirects to the full
+    // dashboard URL. WEB_URL is the same origin used for email/Slack links.
     const webBase = (process.env.WEB_URL ?? 'http://localhost:5173').replace(/\/+$/, '');
-    const url = `${webBase}/orgs/${project.orgId}/projects/${project.id}/runs/${run.id}`;
+    const url = `${webBase}/r/${run.id}`;
     c.get('log').info(
       {
         event: 'ingest.run.created',

@@ -145,6 +145,23 @@ export const RunCreatedResponse = z
   .openapi('RunCreatedResponse');
 export const OkResponse = z.object({ ok: z.literal(true) }).openapi('OkResponse');
 
+/** The run's planned suite, reported up front so the total + files show immediately. */
+export const PlanRunBody = z
+  .object({
+    plannedTotal: z.number().int().nonnegative(),
+    plannedFiles: z.array(z.string()),
+  })
+  .openapi('PlanRunBody');
+
+/** Resolves the short `/r/:runId` link to the org + project needed for the full URL. */
+export const RunLocationResponse = z
+  .object({
+    orgId: z.string().uuid(),
+    projectId: z.string().uuid(),
+    runId: z.string().uuid(),
+  })
+  .openapi('RunLocationResponse');
+
 export const ArtifactKind = z.enum(['trace', 'screenshot', 'video']);
 
 export const ArtifactUploadedResponse = z
@@ -234,6 +251,8 @@ export const RunFileSummary = z
     failed: z.number().int(),
     flaky: z.number().int(),
     skipped: z.number().int(),
+    // True for a planned spec file that hasn't run any test yet (shown as pending).
+    pending: z.boolean(),
   })
   .openapi('RunFileSummary');
 

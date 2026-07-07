@@ -109,15 +109,23 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
     }
 
     // Record activity (keeps the run "fresh" so the stale-run reaper leaves it alone)
-    // and flag the first failure, a still-running run then shows "Failing" instead of
-    // blue "Running". hadFailure is sticky until the run reaches a terminal status.
-    const hasFailure = executions.some(
-      (e) => e.status === 'failed' || e.status === 'timedOut' || e.status === 'interrupted',
-    );
-    await db
-      .update(runs)
-      .set({ updatedAt: new Date(), ...(hasFailure && !run.hadFailure ? { hadFailure: true } : {}) })
-      .where(eq(runs.id, runId));
+    // and recompute whether the run has a *confirmed* failure, so a still-running run
+    // shows the red "Failing" badge instead of blue "Running". hadFailure is rolled
+    // per test (a test's highest-retry attempt), not raw per attempt, and NOT sticky:
+    // a test that fails an early attempt but passes on retry is flaky, not a failure,
+    // so it must be able to clear the flag. Mirrors `testStatus`'s final-attempt rule.
+    const attempts = await db.query.testExecutions.findMany({
+      where: eq(testExecutions.runId, runId),
+      columns: { testId: true, retry: true, status: true },
+    });
+    const finalStatusByTest = new Map<string, { retry: number; status: string }>();
+    for (const a of attempts) {
+      const prev = finalStatusByTest.get(a.testId);
+      if (!prev || a.retry > prev.retry) finalStatusByTest.set(a.testId, a);
+    }
+    const FAILING_STATUSES = new Set(['failed', 'timedOut', 'interrupted']);
+    const hadFailure = [...finalStatusByTest.values()].some((t) => FAILING_STATUSES.has(t.status));
+    await db.update(runs).set({ updatedAt: new Date(), hadFailure }).where(eq(runs.id, runId));
 
     c.get('log').info({ event: 'ingest.executions', runId, count: ingestedCount }, 'executions ingested');
     return c.json({ ok: true as const }, 200);
