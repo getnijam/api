@@ -1,5 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { and, desc, eq, gt, gte, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
@@ -13,8 +13,23 @@ import { RunListResponse, RunStatusFilter, UNSET_ENV, serializeRun } from './sch
 
 const FAILED_STATUSES = ['failed', 'timedout', 'interrupted'] as const;
 
+/**
+ * SQL predicate for one concrete status value, the partition over (status, statFlaky):
+ * passed = a clean pass, flaky = passed-with-retries, failed = any non-passing terminal.
+ * A single value keeps this exact meaning (so API/MCP callers are unaffected); the web
+ * app ORs `['passed','flaky']` to fold flaky-recovered runs into its Passed tab.
+ */
+function statusFilterSql(s: 'passed' | 'failed' | 'flaky'): SQL {
+  if (s === 'passed') return and(eq(runs.status, 'passed'), eq(runs.statFlaky, 0))!;
+  if (s === 'flaky') return and(eq(runs.status, 'passed'), gt(runs.statFlaky, 0))!;
+  return inArray(runs.status, [...FAILED_STATUSES]);
+}
+
 const ListQuery = z.object({
-  status: RunStatusFilter.optional().default('all'),
+  // A single value or an array; an array matches any of its members (OR). Hono maps a
+  // repeated `?status=a&status=b` to an array and a lone `?status=a` to a string, so
+  // both the web app (array) and single-value callers (MCP) validate against this union.
+  status: z.union([RunStatusFilter, z.array(RunStatusFilter)]).optional().default('all'),
   branch: z.string().optional(),
   user: z.string().optional(),
   /** Exact environment tag, or the `(unset)` sentinel for runs with none. */
@@ -50,12 +65,13 @@ export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
     const project = await findProjectForAccessor(c, projectId);
     if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
-    // Status is a partition: passed = clean pass, flaky = passed-with-retries,
-    // failed = any non-passing terminal status.
+    // Fold the (single | array) status into an OR over its concrete members; 'all' (or
+    // an array containing it) means no status filter at all.
     const conditions: SQL[] = [eq(runs.projectId, projectId)];
-    if (status === 'passed') conditions.push(eq(runs.status, 'passed'), eq(runs.statFlaky, 0));
-    else if (status === 'flaky') conditions.push(eq(runs.status, 'passed'), gt(runs.statFlaky, 0));
-    else if (status === 'failed') conditions.push(inArray(runs.status, [...FAILED_STATUSES]));
+    const requested = Array.isArray(status) ? status : [status];
+    const concrete = requested.filter((s): s is 'passed' | 'failed' | 'flaky' => s !== 'all');
+    if (concrete.length === 1) conditions.push(statusFilterSql(concrete[0]!));
+    else if (concrete.length > 1) conditions.push(or(...concrete.map(statusFilterSql))!);
     if (branch) conditions.push(eq(runs.branch, branch));
     if (user) conditions.push(eq(runs.authorEmail, user));
     if (environment === UNSET_ENV) conditions.push(isNull(runs.environment));
