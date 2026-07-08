@@ -4,11 +4,13 @@ import { registerCreateRun } from './create-run.js';
 import { registerFinalizeRun } from './finalize-run.js';
 import { registerCompleteRun } from './complete-run.js';
 import { registerCreateExecutions } from './create-executions.js';
+import { registerPlanRun } from './plan-run.js';
 import { registerGetFailedTests } from './get-failed-tests.js';
 import { registerUploadArtifact } from './upload-artifact.js';
 import { registerListRuns } from './list-runs.js';
 import { registerListRunFilters } from './list-run-filters.js';
 import { registerGetRun } from './get-run.js';
+import { registerGetRunLocation } from './get-run-location.js';
 import { registerDeleteRun } from './delete-run.js';
 import { registerGetRunFileTests } from './get-run-file-tests.js';
 import { registerGetRunTimeline } from './get-run-timeline.js';
@@ -23,6 +25,7 @@ export function registerRunRoutes(app: OpenAPIHono<AppEnv>): void {
   registerFinalizeRun(app);
   registerCompleteRun(app);
   registerCreateExecutions(app);
+  registerPlanRun(app);
   registerUploadArtifact(app);
   registerUploadRunSource(app);
   // Fetch the prior run's failed tests (ingest-key authed; identifiers only).
@@ -31,6 +34,7 @@ export function registerRunRoutes(app: OpenAPIHono<AppEnv>): void {
   registerListRunFilters(app);
   registerListRuns(app);
   registerGetRun(app);
+  registerGetRunLocation(app);
   registerDeleteRun(app);
   registerGetRunFileTests(app);
   registerGetRunTimeline(app);

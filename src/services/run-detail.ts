@@ -9,6 +9,8 @@ export interface FileSummary {
   failed: number;
   flaky: number;
   skipped: number;
+  // A planned spec file with no executions yet (reported up front, not run).
+  pending: boolean;
 }
 
 export interface RunAggregate {
@@ -44,8 +46,8 @@ export function testStatus(attempts: TestExecution[]): TestStatus {
   return 'failed'; // failed | timedOut | interrupted
 }
 
-function emptyFile(file: string): FileSummary {
-  return { file, total: 0, passed: 0, failed: 0, flaky: 0, skipped: 0 };
+function emptyFile(file: string, pending = false): FileSummary {
+  return { file, total: 0, passed: 0, failed: 0, flaky: 0, skipped: 0, pending };
 }
 
 /**
@@ -80,6 +82,14 @@ export function buildRunDetail(executions: TestExecution[], run: Run): RunDetail
     summary.total += 1;
     summary[status] += 1;
   }
+
+  // Show the whole suite immediately: every planned spec file that hasn't produced
+  // an execution yet becomes a pending row, and the total reflects the planned count
+  // (reported up front) so it doesn't creep up as tests finish.
+  for (const file of run.plannedFiles ?? []) {
+    if (!files.has(file)) files.set(file, emptyFile(file, true));
+  }
+  if (run.plannedTotal != null) summary.total = Math.max(run.plannedTotal, summary.total);
 
   summary.durationSec = run.finishedAt
     ? Math.max(0, Math.round((run.finishedAt.getTime() - run.startedAt.getTime()) / 1000))

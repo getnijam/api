@@ -27,6 +27,13 @@ export const runs = pgTable(
     shardTotal: integer('shard_total'),
     shardsReported: integer('shards_reported').array().notNull().default([]),
 
+    // Planned suite, reported up front once the reporter knows its full test list
+    // (POST /v1/runs/:id/plan), so the dashboard shows the true total and every spec
+    // file immediately instead of a count that creeps up as tests finish. Summed /
+    // unioned across shards (each shard plans its own slice). Null until reported.
+    plannedTotal: integer('planned_total'),
+    plannedFiles: text('planned_files').array(),
+
     // Git identity
     commitSha: text('commit_sha'),
     branch: text('branch'), // nullable, display "No Branch Info" when null; never store the literal
