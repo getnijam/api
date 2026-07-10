@@ -106,6 +106,15 @@ export const ErrorCodes = {
   SSO_DOMAIN_NOT_FOUND: 'SSO_DOMAIN_NOT_FOUND',
   SSO_DOMAIN_VERIFICATION_FAILED: 'SSO_DOMAIN_VERIFICATION_FAILED',
 
+  // Verified email domains (shared by SSO + verified-domain auto-join)
+  DOMAIN_REQUIRES_PRO: 'DOMAIN_REQUIRES_PRO',
+  DOMAIN_PUBLIC: 'DOMAIN_PUBLIC',
+  DOMAIN_IN_USE: 'DOMAIN_IN_USE',
+  DOMAIN_NOT_FOUND: 'DOMAIN_NOT_FOUND',
+  DOMAIN_VERIFICATION_FAILED: 'DOMAIN_VERIFICATION_FAILED',
+  DOMAIN_NOT_VERIFIED: 'DOMAIN_NOT_VERIFIED',
+  ORG_NOT_JOINABLE: 'ORG_NOT_JOINABLE',
+
   // Integrations, GitHub
   GITHUB_NOT_CONFIGURED: 'GITHUB_NOT_CONFIGURED',
   GITHUB_NOT_CONNECTED: 'GITHUB_NOT_CONNECTED',
@@ -208,6 +217,15 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   SSO_DOMAIN_NOT_FOUND: 'We could not find that domain.',
   SSO_DOMAIN_VERIFICATION_FAILED:
     "We couldn't find the verification TXT record yet. DNS changes can take a few minutes to propagate.",
+  DOMAIN_REQUIRES_PRO:
+    'Verified domains are a Pro feature. Upgrade your organization to Pro to add and verify domains.',
+  DOMAIN_PUBLIC: 'You can only verify a company email domain, not a public one (e.g. gmail.com).',
+  DOMAIN_IN_USE: 'That email domain is already claimed by another organization.',
+  DOMAIN_NOT_FOUND: 'We could not find that domain.',
+  DOMAIN_VERIFICATION_FAILED:
+    "We couldn't find the verification TXT record yet. DNS changes can take a few minutes to propagate.",
+  DOMAIN_NOT_VERIFIED: 'Verify the domain before turning on auto-join for it.',
+  ORG_NOT_JOINABLE: "You're not eligible to join this organization.",
   GITHUB_NOT_CONFIGURED: 'GitHub is not available right now. Please try again later.',
   GITHUB_NOT_CONNECTED: 'Install the Nijam GitHub App for this organization first.',
   GITHUB_STATE_INVALID: 'This GitHub connection link is invalid or has expired. Please try again.',

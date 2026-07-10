@@ -1,6 +1,6 @@
 import '../lib/load-env.js';
 import { db } from '../db/client.js';
-import { orgs, orgSsoConnections, orgSsoDomains, users } from '../db/schema/index.js';
+import { orgs, orgDomains, orgSsoConnections, users } from '../db/schema/index.js';
 import { eq } from 'drizzle-orm';
 
 const orgId = '04aa624c-a6a0-4599-870a-1a8f00bbd67f';
@@ -18,7 +18,7 @@ const conn = await db.query.orgSsoConnections.findFirst({
 console.log('conn:', conn ? { status: conn.status, enforced: conn.enforced, issuer: conn.issuerUrl } : null);
 
 if (conn) {
-  const doms = await db.select().from(orgSsoDomains).where(eq(orgSsoDomains.connectionId, conn.id));
+  const doms = await db.select().from(orgDomains).where(eq(orgDomains.orgId, orgId));
   console.log('domains:', doms.map((d) => ({ domain: d.domain, verified: d.verifiedAt !== null })));
 
   const r = await db

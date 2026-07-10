@@ -21,6 +21,7 @@ import { registerGetOrgBilling } from './get-billing.js';
 import { registerCreateBillingCheckout } from './billing-checkout.js';
 import { registerCreateBillingPortal } from './billing-portal.js';
 import { registerSsoSettingsRoutes } from './sso.js';
+import { registerOrgDomainRoutes } from './domains.js';
 
 export function registerOrgRoutes(app: OpenAPIHono<AppEnv>): void {
   registerListOrgs(app);
@@ -44,4 +45,5 @@ export function registerOrgRoutes(app: OpenAPIHono<AppEnv>): void {
   registerCreateBillingCheckout(app);
   registerCreateBillingPortal(app);
   registerSsoSettingsRoutes(app);
+  registerOrgDomainRoutes(app);
 }

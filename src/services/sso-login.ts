@@ -50,7 +50,7 @@ export async function resolveSsoLogin(
   }
   if (!identity.email) throw new SsoLoginError('no_email');
 
-  const verified = await verifiedDomainsFor(conn.id);
+  const verified = await verifiedDomainsFor(org.id);
   if (!verified.has(emailDomain(identity.email))) {
     throw new SsoLoginError('domain_not_allowed');
   }

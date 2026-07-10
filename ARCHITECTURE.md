@@ -832,10 +832,19 @@ so a PR carries one rolling result comment instead of a pile. The check-run id a
 
 ### Shard clubbing (matrix runs)
 All matrix shards of one CI workflow **club into a single run**: `createRun` get-or-creates on
-`(project, group_key=ciRunId#attempt)`, executions are stamped with `shard_index`, run stats are derived
-from the merged executions, and the run finalizes only once every shard reports. Each attempt shows a
-`shard i/N` chip; the run shows an `N shards` badge. (Earlier the `finalizeRun` ingest call was
-unauthenticated, that gap is now closed with `requireIngestKey`.)
+`(project, group_key=ciRunId#attempt)`, executions are stamped with `shard_index` (the reporter's
+**1-based shard id**, `i` of `N`), run stats are derived from the merged executions, and the run finalizes
+only once every shard reports. Each attempt shows a `shard i/N` chip; the run shows an `N shards` badge.
+(Earlier the `finalizeRun` ingest call was unauthenticated, that gap is now closed with `requireIngestKey`.)
+
+**Where the shard id comes from** (reporter side): the Playwright and Vitest reporters send
+`shardIndex`/`shardTotal` on `createRun` straight from the runner's **native** shard, `config.shard.current`
+/ `.total` for Playwright and `config.shard.index` / `.count` for Vitest (both 1-based). For a **manual
+fan-out**, specs split across CI jobs _without_ `--shard` (so no native shard), the **Playwright** reporter
+falls back to the `NIJAM_SHARD_INDEX` / `NIJAM_SHARD_TOTAL` env vars (1-based index, total job count) to
+supply the same values; native shard wins when both are present. The **Vitest** reporter has no such
+override (native `--shard` only), and the **pytest** reporter sends no shard id at all, its manual fan-out
+relies on `autoComplete=false` + a post-matrix complete instead of shard clubbing.
 
 ### Re-run clubbing (retry only the failures)
 A re-run is a **new run with the same `ciRunId` and a higher `ci_run_attempt`** (so a distinct

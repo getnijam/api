@@ -1,18 +1,18 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { orgSsoConnections, orgSsoDomains } from '../db/schema/index.js';
-import type { OrgSsoConnection, OrgSsoDomain } from '../db/schema/index.js';
-import { encryptSecret, generateToken } from '../lib/crypto.js';
+import { orgSsoConnections } from '../db/schema/index.js';
+import type { OrgSsoConnection } from '../db/schema/index.js';
+import { encryptSecret } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
 import { discover } from './oidc/discovery.js';
-import { checkDomainTxt, isPublicEmailDomain, normalizeDomain } from './sso-config.js';
 
-// Admin management of an org's SSO connection + domains. Routes stay thin; the Pro gate
-// and admin authz live in the route handlers (assertOrgAdmin + assertOrgPro).
+// Admin management of an org's SSO connection. Routes stay thin; the Pro gate and admin
+// authz live in the route handlers (assertOrgAdmin + assertOrgPro). Email domains are no
+// longer owned here, they live in the shared org_domains table (services/org-domains.ts)
+// and SSO reads the org's verified domains via sso-config.
 
 export interface SsoSettings {
   connection: OrgSsoConnection;
-  domains: OrgSsoDomain[];
 }
 
 export interface UpsertConnectionInput {
@@ -27,17 +27,12 @@ export interface UpsertConnectionInput {
   status?: 'active' | 'disabled';
 }
 
-/** The org's connection + its domains, or null if SSO isn't configured. */
+/** The org's connection, or null if SSO isn't configured. */
 export async function getSsoSettings(orgId: string): Promise<SsoSettings | null> {
   const connection = await db.query.orgSsoConnections.findFirst({
     where: eq(orgSsoConnections.orgId, orgId),
   });
-  if (!connection) return null;
-  const domains = await db
-    .select()
-    .from(orgSsoDomains)
-    .where(eq(orgSsoDomains.connectionId, connection.id));
-  return { connection, domains };
+  return connection ? { connection } : null;
 }
 
 /**
@@ -99,61 +94,7 @@ export async function upsertConnection(
   return (await getSsoSettings(orgId))!;
 }
 
-/** Delete the org's connection (cascades its domains + identity links; users persist). */
+/** Delete the org's connection (cascades identity links; users + verified domains persist). */
 export async function deleteConnection(orgId: string): Promise<void> {
   await db.delete(orgSsoConnections).where(eq(orgSsoConnections.orgId, orgId));
-}
-
-/** Add a (company, non-public) email domain to the connection, unverified until DNS check. */
-export async function addDomain(orgId: string, rawDomain: string): Promise<SsoSettings> {
-  const settings = await getSsoSettings(orgId);
-  if (!settings) throw new HttpError(404, 'SSO_NOT_CONFIGURED');
-
-  const domain = normalizeDomain(rawDomain);
-  if (!domain || !domain.includes('.')) {
-    throw new HttpError(400, 'VALIDATION_FAILED', { message: 'Enter a valid domain.', field: 'domain' });
-  }
-  if (isPublicEmailDomain(domain)) throw new HttpError(400, 'SSO_DOMAIN_PUBLIC');
-
-  // Globally unique: another org may already hold this domain (or this org has it).
-  const taken = await db.query.orgSsoDomains.findFirst({
-    where: eq(orgSsoDomains.domain, domain),
-  });
-  if (taken) throw new HttpError(409, 'SSO_DOMAIN_IN_USE');
-
-  await db.insert(orgSsoDomains).values({
-    connectionId: settings.connection.id,
-    orgId,
-    domain,
-    verificationToken: generateToken(16),
-  });
-  return (await getSsoSettings(orgId))!;
-}
-
-/** Run the DNS TXT check for a domain; mark verified on success. */
-export async function verifyDomain(orgId: string, domainId: string): Promise<SsoSettings> {
-  const row = await db.query.orgSsoDomains.findFirst({
-    where: and(eq(orgSsoDomains.id, domainId), eq(orgSsoDomains.orgId, orgId)),
-  });
-  if (!row) throw new HttpError(404, 'SSO_DOMAIN_NOT_FOUND');
-
-  if (!row.verifiedAt) {
-    const ok = await checkDomainTxt(row.domain, row.verificationToken);
-    if (!ok) throw new HttpError(400, 'SSO_DOMAIN_VERIFICATION_FAILED');
-    await db
-      .update(orgSsoDomains)
-      .set({ verifiedAt: new Date() })
-      .where(eq(orgSsoDomains.id, domainId));
-  }
-  return (await getSsoSettings(orgId))!;
-}
-
-/** Remove a domain from the connection. */
-export async function removeDomain(orgId: string, domainId: string): Promise<SsoSettings> {
-  const row = await db.query.orgSsoDomains.findFirst({
-    where: and(eq(orgSsoDomains.id, domainId), eq(orgSsoDomains.orgId, orgId)),
-  });
-  if (!row) throw new HttpError(404, 'SSO_DOMAIN_NOT_FOUND');
-  await db.delete(orgSsoDomains).where(eq(orgSsoDomains.id, domainId));
-  return (await getSsoSettings(orgId))!;
 }

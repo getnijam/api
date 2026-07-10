@@ -10,15 +10,11 @@ import {
   getSsoSettings,
   upsertConnection,
   deleteConnection,
-  addDomain,
-  verifyDomain,
-  removeDomain,
 } from '../../services/sso-admin.js';
 import type { AppEnv } from '../../lib/types.js';
 import {
   SsoSettingsResponse,
   UpsertSsoConnectionBody,
-  AddSsoDomainBody,
   serializeSsoSettings,
 } from './sso-schemas.js';
 
@@ -31,7 +27,6 @@ const settingsResponses = {
 } as const;
 
 const orgParam = z.object({ orgId: z.string().uuid() });
-const domainParam = z.object({ orgId: z.string().uuid(), domainId: z.string().uuid() });
 
 /** The org's plan, asserting it's Pro (404 if the org vanished mid-request). */
 async function assertProOrg(orgId: string): Promise<void> {
@@ -104,75 +99,6 @@ export function registerSsoSettingsRoutes(app: OpenAPIHono<AppEnv>): void {
       await deleteConnection(orgId);
       c.get('log').info({ event: 'sso.connection.deleted', orgId, userId: c.get('user').id }, 'sso connection deleted');
       return c.body(null, 204);
-    },
-  );
-
-  // Add a domain (Pro-gated).
-  app.openapi(
-    createRoute({
-      method: 'post',
-      path: '/v1/orgs/{orgId}/sso/domains',
-      operationId: 'addOrgSsoDomain',
-      tags: ['orgs'],
-      summary: 'Add an email domain to the SSO connection',
-      middleware: [requireAuth] as const,
-      request: {
-        params: orgParam,
-        body: { content: { 'application/json': { schema: AddSsoDomainBody } } },
-      },
-      responses: settingsResponses, // 409 DOMAIN_IN_USE thrown as HttpError, rendered by onError
-    }),
-    async (c) => {
-      const { orgId } = c.req.valid('param');
-      await assertOrgAdmin(c.get('user').id, orgId);
-      await assertProOrg(orgId);
-      const added = c.req.valid('json').domain.trim().toLowerCase();
-      const settings = await addDomain(orgId, added);
-      const domainId = settings.domains.find((d) => d.domain === added)?.id;
-      c.get('log').info({ event: 'sso.domain.added', orgId, userId: c.get('user').id, domainId }, 'sso domain added');
-      return c.json(serializeSsoSettings(settings), 200);
-    },
-  );
-
-  // Verify a domain via its DNS TXT record.
-  app.openapi(
-    createRoute({
-      method: 'post',
-      path: '/v1/orgs/{orgId}/sso/domains/{domainId}/verify',
-      operationId: 'verifyOrgSsoDomain',
-      tags: ['orgs'],
-      summary: 'Verify SSO domain ownership',
-      middleware: [requireAuth] as const,
-      request: { params: domainParam },
-      responses: settingsResponses,
-    }),
-    async (c) => {
-      const { orgId, domainId } = c.req.valid('param');
-      await assertOrgAdmin(c.get('user').id, orgId);
-      const settings = await verifyDomain(orgId, domainId);
-      c.get('log').info({ event: 'sso.domain.verified', orgId, userId: c.get('user').id, domainId }, 'sso domain verified');
-      return c.json(serializeSsoSettings(settings), 200);
-    },
-  );
-
-  // Remove a domain.
-  app.openapi(
-    createRoute({
-      method: 'delete',
-      path: '/v1/orgs/{orgId}/sso/domains/{domainId}',
-      operationId: 'removeOrgSsoDomain',
-      tags: ['orgs'],
-      summary: 'Remove an SSO domain',
-      middleware: [requireAuth] as const,
-      request: { params: domainParam },
-      responses: settingsResponses,
-    }),
-    async (c) => {
-      const { orgId, domainId } = c.req.valid('param');
-      await assertOrgAdmin(c.get('user').id, orgId);
-      const settings = await removeDomain(orgId, domainId);
-      c.get('log').info({ event: 'sso.domain.removed', orgId, userId: c.get('user').id, domainId }, 'sso domain removed');
-      return c.json(serializeSsoSettings(settings), 200);
     },
   );
 }
