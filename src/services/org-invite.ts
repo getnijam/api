@@ -7,6 +7,7 @@ import { HttpError } from '../lib/errors.js';
 import { sendOrgInviteEmail } from './email.js';
 import { seatUsage, billingEnforced } from './billing.js';
 import { getMembership, countAdmins, type OrgRole } from './org.js';
+import { assertOrgJoinableByUser } from './org-domains.js';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -330,6 +331,37 @@ async function finalizeAccept(
   });
 
   return { orgId: inv.orgId, orgName: inv.org.name };
+}
+
+/**
+ * Self-serve join by verified email domain. Not a silent add: the user triggers this by
+ * clicking "Join". Re-validates full eligibility (Pro org + verified auto-join domain +
+ * the user's own verified email on it), then materializes an `org_invitations` row
+ * addressed to the user (for audit; `invitedByUserId` null marks a domain join) and
+ * accepts it, reusing the same membership insert as a normal invite. Idempotent: an
+ * existing member just gets their org back with no new invite row.
+ */
+export async function joinOrgByDomain(
+  orgId: string,
+  user: User,
+): Promise<{ orgId: string; orgName: string }> {
+  const org = await assertOrgJoinableByUser(orgId, user);
+
+  const existing = await getMembership(user.id, orgId);
+  if (existing) return { orgId: org.id, orgName: org.name };
+
+  const [inv] = await db
+    .insert(orgInvitations)
+    .values({
+      orgId,
+      email: user.email.toLowerCase(),
+      tokenHash: hashToken(generateToken()),
+      role: 'member',
+      invitedByUserId: null, // domain join, not invited by a person
+      expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+    })
+    .returning();
+  return finalizeAccept({ ...inv!, org: { id: org.id, name: org.name } }, user);
 }
 
 export type PendingInvitation = {

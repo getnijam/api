@@ -53,29 +53,10 @@ export const orgSsoConnections = pgTable('org_sso_connections', {
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 
-// Email domains that route to a connection. A login's email domain must match a
-// **verified** domain here, this is the trust anchor for SSO (NOT the IdP's
-// `email_verified` claim, which providers like Azure AD omit). Domain is globally
-// unique so two orgs can't both claim the same one; public domains are blocked on add.
-export const orgSsoDomains = pgTable(
-  'org_sso_domains',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    connectionId: uuid('connection_id')
-      .notNull()
-      .references(() => orgSsoConnections.id, { onDelete: 'cascade' }),
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    domain: text('domain').notNull().unique(), // stored lowercased
-    // Null until DNS-TXT ownership is proven; unverified domains never route a login.
-    verifiedAt: timestamp('verified_at'),
-    // The value the admin must publish as a TXT record to prove ownership.
-    verificationToken: text('verification_token').notNull(),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-  },
-  (t) => ({ connectionIdx: index().on(t.connectionId) }),
-);
+// SSO uses the org's verified email domains as its trust anchor (a login's email
+// domain must match a **verified** `org_domains` row for the org). Those domains are
+// managed in one shared place (services/org-domains.ts), not owned by the connection,
+// so a single verified domain powers both SSO routing and verified-domain auto-join.
 
 // Links an IdP subject (the OIDC `sub`) to a Nijam user, scoped to the connection.
 // Scoped (not a global provider+sub like oauth_accounts) so two customers' IdPs can
@@ -105,18 +86,9 @@ export const orgSsoConnectionsRelations = relations(
   orgSsoConnections,
   ({ one, many }) => ({
     org: one(orgs, { fields: [orgSsoConnections.orgId], references: [orgs.id] }),
-    domains: many(orgSsoDomains),
     identities: many(ssoIdentities),
   }),
 );
-
-export const orgSsoDomainsRelations = relations(orgSsoDomains, ({ one }) => ({
-  connection: one(orgSsoConnections, {
-    fields: [orgSsoDomains.connectionId],
-    references: [orgSsoConnections.id],
-  }),
-  org: one(orgs, { fields: [orgSsoDomains.orgId], references: [orgs.id] }),
-}));
 
 export const ssoIdentitiesRelations = relations(ssoIdentities, ({ one }) => ({
   connection: one(orgSsoConnections, {
@@ -127,5 +99,4 @@ export const ssoIdentitiesRelations = relations(ssoIdentities, ({ one }) => ({
 }));
 
 export type OrgSsoConnection = typeof orgSsoConnections.$inferSelect;
-export type OrgSsoDomain = typeof orgSsoDomains.$inferSelect;
 export type SsoIdentity = typeof ssoIdentities.$inferSelect;

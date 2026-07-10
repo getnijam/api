@@ -4,7 +4,7 @@ import {
   orgs,
   orgMembers,
   orgSsoConnections,
-  orgSsoDomains,
+  orgDomains,
   users,
 } from '../db/schema/index.js';
 import { eq } from 'drizzle-orm';
@@ -42,8 +42,7 @@ const [conn] = await db
   })
   .returning();
 
-await db.insert(orgSsoDomains).values({
-  connectionId: conn!.id,
+await db.insert(orgDomains).values({
   orgId: org!.id,
   domain: domain.toLowerCase(),
   verifiedAt: new Date(), // pre-verified, skips the DNS TXT check for testing

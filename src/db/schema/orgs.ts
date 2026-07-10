@@ -95,6 +95,30 @@ export const orgInvitations = pgTable(
   }),
 );
 
+// Email domains an org owns, DNS-verified, used for self-serve auto-join: a user
+// whose VERIFIED email is on a verified domain with `autoJoin` on can join the org as
+// a member (via an invitation they accept, never a silent add). Standalone from SSO
+// (`org_sso_domains`); domain is globally unique so a user is never eligible for two
+// orgs. Public email providers are blocked on add. The whole feature is Pro-only.
+export const orgDomains = pgTable(
+  'org_domains',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    domain: text('domain').notNull().unique(), // stored lowercased
+    // Null until DNS-TXT ownership is proven; auto-join never applies to an unverified domain.
+    verifiedAt: timestamp('verified_at'),
+    // The value the admin must publish as a TXT record to prove ownership.
+    verificationToken: text('verification_token').notNull(),
+    // The admin's opt-in: only settable to true once the domain is verified.
+    autoJoin: boolean('auto_join').notNull().default(false),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({ orgIdx: index().on(t.orgId) }),
+);
+
 // Per-org, per-billing-month test-result usage. The local source of truth for
 // the free cap + live usage UI; the Polar meter is what actually bills Pro orgs.
 export const orgUsagePeriods = pgTable(
@@ -128,7 +152,12 @@ export const orgsRelations = relations(orgs, ({ many }) => ({
   members: many(orgMembers),
   projects: many(projects),
   invitations: many(orgInvitations),
+  domains: many(orgDomains),
   usagePeriods: many(orgUsagePeriods),
+}));
+
+export const orgDomainsRelations = relations(orgDomains, ({ one }) => ({
+  org: one(orgs, { fields: [orgDomains.orgId], references: [orgs.id] }),
 }));
 
 export const orgUsagePeriodsRelations = relations(
@@ -154,4 +183,5 @@ export const orgInvitationsRelations = relations(orgInvitations, ({ one }) => ({
 export type Org = typeof orgs.$inferSelect;
 export type OrgMember = typeof orgMembers.$inferSelect;
 export type OrgInvitation = typeof orgInvitations.$inferSelect;
+export type OrgDomain = typeof orgDomains.$inferSelect;
 export type OrgUsagePeriod = typeof orgUsagePeriods.$inferSelect;
