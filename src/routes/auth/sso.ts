@@ -116,13 +116,16 @@ export function registerSsoRoutes(app: OpenAPIHono<AppEnv>): void {
       );
 
       // SSO authenticates but does not grant membership. Land members on the org they
-      // signed into; send non-members to the picker, where the verified-domain "Join"
-      // prompt appears (rather than into an org they can't open yet). An explicit
+      // signed into. A non-member is authenticated but not in the org (no auto-join, or
+      // not invited yet), send them to the picker with the org name so it can explain
+      // they need an invite (rather than nudging them to create a new org). An explicit
       // deep-link `next` (from the auth gate) is honored as-is.
       let dest = state.next;
       if (state.next === '/orgs') {
         const member = await getMembership(user.id, org.id);
-        dest = member ? `/orgs/${org.id}/projects` : '/orgs';
+        dest = member
+          ? `/orgs/${org.id}/projects`
+          : `/orgs?ssoOrg=${encodeURIComponent(org.name)}`;
       }
       return c.redirect(`${webUrl()}${dest}`);
     } catch (err) {
