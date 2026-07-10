@@ -21,9 +21,7 @@ export interface UpsertConnectionInput {
   clientId: string;
   /** Required on first create; omitted on update keeps the stored secret. */
   clientSecret?: string;
-  jitProvisioning?: boolean;
   enforced?: boolean;
-  defaultRole?: 'admin' | 'member';
   status?: 'active' | 'disabled';
 }
 
@@ -69,9 +67,7 @@ export async function upsertConnection(
         issuerUrl,
         clientId: input.clientId.trim(),
         ...(secretEnc ? { clientSecretEnc: secretEnc } : {}),
-        jitProvisioning: input.jitProvisioning ?? existing.jitProvisioning,
         enforced: input.enforced ?? existing.enforced,
-        defaultRole: input.defaultRole ?? existing.defaultRole,
         status: input.status ?? existing.status,
         updatedAt: new Date(),
       })
@@ -83,9 +79,7 @@ export async function upsertConnection(
       issuerUrl,
       clientId: input.clientId.trim(),
       clientSecretEnc: secretEnc!,
-      jitProvisioning: input.jitProvisioning ?? true,
       enforced: input.enforced ?? false,
-      defaultRole: input.defaultRole ?? 'member',
       status: input.status ?? 'active',
       createdByUserId: userId,
     });

@@ -253,6 +253,13 @@
       "when": 1783681135835,
       "tag": "0035_merge_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1783692153064,
+      "tag": "0036_drop_sso_jit",
+      "breakpoints": true
     }
   ]
 }

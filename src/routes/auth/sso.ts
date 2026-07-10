@@ -15,6 +15,7 @@ import { createPkce, signSsoState, verifySsoState } from '../../services/sso-sta
 import { discover } from '../../services/oidc/discovery.js';
 import { buildAuthorizeUrl, exchangeAndFetchIdentity } from '../../services/oidc/oidc.js';
 import { resolveSsoLogin, SsoLoginError } from '../../services/sso-login.js';
+import { getMembership } from '../../services/org.js';
 import { createSession } from '../../services/session.js';
 import type { AppEnv } from '../../lib/types.js';
 
@@ -114,9 +115,15 @@ export function registerSsoRoutes(app: OpenAPIHono<AppEnv>): void {
         'SSO login success',
       );
 
-      // Land on the org they just signed into (the generic picker default), an explicit
-      // deep-link `next` (from the auth gate) is honored instead.
-      const dest = state.next === '/orgs' ? `/orgs/${org.id}/projects` : state.next;
+      // SSO authenticates but does not grant membership. Land members on the org they
+      // signed into; send non-members to the picker, where the verified-domain "Join"
+      // prompt appears (rather than into an org they can't open yet). An explicit
+      // deep-link `next` (from the auth gate) is honored as-is.
+      let dest = state.next;
+      if (state.next === '/orgs') {
+        const member = await getMembership(user.id, org.id);
+        dest = member ? `/orgs/${org.id}/projects` : '/orgs';
+      }
       return c.redirect(`${webUrl()}${dest}`);
     } catch (err) {
       if (err instanceof SsoLoginError) {

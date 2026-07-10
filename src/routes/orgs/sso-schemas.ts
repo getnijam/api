@@ -12,9 +12,7 @@ export const SsoConnection = z
     issuerUrl: z.string(),
     clientId: z.string(),
     secretSet: z.boolean(),
-    jitProvisioning: z.boolean(),
     enforced: z.boolean(),
-    defaultRole: z.enum(['admin', 'member']),
     status: z.enum(['active', 'disabled']),
   })
   .openapi('SsoConnection');
@@ -31,9 +29,7 @@ export const UpsertSsoConnectionBody = z
     clientId: z.string().min(1).max(500),
     /** Required on first create; omit to keep the existing secret on update. */
     clientSecret: z.string().min(1).max(2000).optional(),
-    jitProvisioning: z.boolean().optional(),
     enforced: z.boolean().optional(),
-    defaultRole: z.enum(['admin', 'member']).optional(),
     status: z.enum(['active', 'disabled']).optional(),
   })
   .openapi('UpsertSsoConnectionBody');
@@ -50,9 +46,7 @@ export function serializeSsoSettings(
       issuerUrl: connection.issuerUrl,
       clientId: connection.clientId,
       secretSet: connection.clientSecretEnc.length > 0,
-      jitProvisioning: connection.jitProvisioning,
       enforced: connection.enforced,
-      defaultRole: connection.defaultRole,
       status: connection.status,
     },
   };
