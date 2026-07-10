@@ -33,17 +33,12 @@ export const orgSsoConnections = pgTable('org_sso_connections', {
   // The OIDC client secret, AES-256-GCM-encrypted at rest (lib/crypto encryptSecret,
   // keyed by SECRET_ENCRYPTION_KEY, same as the Slack bot token). Never serialized back.
   clientSecretEnc: text('client_secret_enc').notNull(),
-  // JIT (just-in-time) provisioning: on first SSO login, auto-create the user and add
-  // them to this org. Off = only users who already exist AND are already members may
-  // sign in via SSO (they must be invited the normal way first).
-  jitProvisioning: boolean('jit_provisioning').notNull().default(true),
-  // Enforcement: when true, users whose email is on a verified domain of this connection
-  // MUST sign in via SSO, password login, social login, and password signup are blocked
-  // for them. Only takes effect while the connection is active + a domain is verified, so
-  // disabling SSO is a fail-safe that restores password login.
+  // Enforcement: when true, users whose email is on a verified domain of the org MUST
+  // sign in via SSO, password login, social login, and password signup are blocked for
+  // them. Only takes effect while the connection is active + a domain is verified, so
+  // disabling SSO is a fail-safe that restores password login. (Auto-join domains are
+  // exempt, see services/sso-config.ts.)
   enforced: boolean('enforced').notNull().default(false),
-  // The role a JIT-provisioned member receives ('admin' | 'member').
-  defaultRole: text('default_role').$type<'admin' | 'member'>().notNull().default('member'),
   // 'active' | 'disabled', disabled keeps the config but inerts the login flow.
   status: text('status').$type<'active' | 'disabled'>().notNull().default('active'),
   createdByUserId: uuid('created_by_user_id').references(() => users.id, {

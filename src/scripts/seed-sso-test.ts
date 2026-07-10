@@ -36,8 +36,6 @@ const [conn] = await db
     issuerUrl: issuer.replace(/\/+$/, ''),
     clientId,
     clientSecretEnc: encryptSecret(clientSecret),
-    jitProvisioning: true,
-    defaultRole: 'member',
     status: 'active',
   })
   .returning();
