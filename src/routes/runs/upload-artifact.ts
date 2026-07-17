@@ -4,12 +4,12 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { Readable } from 'node:stream';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { runs, testExecutions, testAttachments } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
 import { keyAllowsProject } from '../../services/secret-keys.js';
-import { putObject, artifactKey } from '../../services/storage.js';
+import { getArtifactStore, artifactKey } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 import { ArtifactKind, ArtifactUploadedResponse } from './schemas.js';
 
@@ -56,14 +56,15 @@ export function registerUploadArtifact(app: OpenAPIHono<AppEnv>): void {
     const { id: runId, eid, kind } = c.req.valid('param');
     const maxBytes = MAX_BYTES[kind];
     const secretKey = c.get('secretKey');
+    const dataDb = await getDataDb(secretKey.orgId);
 
     // Cheap ownership + key-scope check before consuming the stream.
-    const run = await db.query.runs.findFirst({
+    const run = await dataDb.query.runs.findFirst({
       where: eq(runs.id, runId),
       with: { project: true },
     });
     if (!run || !keyAllowsProject(secretKey, run.project)) return c.json(apiError('RUN_NOT_FOUND'), 404);
-    const execution = await db.query.testExecutions.findFirst({
+    const execution = await dataDb.query.testExecutions.findFirst({
       where: and(eq(testExecutions.id, eid), eq(testExecutions.runId, runId)),
     });
     if (!execution) return c.json(apiError('EXECUTION_NOT_FOUND'), 404);
@@ -95,8 +96,9 @@ export function registerUploadArtifact(app: OpenAPIHono<AppEnv>): void {
     const contentType = c.req.header('content-type') || DEFAULT_CONTENT_TYPE[kind];
     const attachmentId = randomUUID();
     const key = artifactKey(runId, eid, attachmentId);
+    const store = await getArtifactStore(run.project.orgId);
     try {
-      await putObject({ key, body: nodeStream, contentType });
+      await store.putObject({ key, body: nodeStream, contentType });
     } catch (err) {
       if (tooLarge) return c.json(apiError('ARTIFACT_TOO_LARGE'), 413);
       console.error('[nijam] artifact upload failed:', err);
@@ -104,7 +106,7 @@ export function registerUploadArtifact(app: OpenAPIHono<AppEnv>): void {
       return c.json(apiError('ARTIFACT_UPLOAD_FAILED'), 502);
     }
 
-    await db.insert(testAttachments).values({
+    await dataDb.insert(testAttachments).values({
       id: attachmentId,
       executionId: eid,
       kind,

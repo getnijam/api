@@ -1,0 +1,135 @@
+import {
+  S3Client,
+  GetObjectCommand,
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+} from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { Readable } from 'node:stream';
+import type { ObjectStore } from './types.js';
+
+export type S3StoreConfig = {
+  endpoint?: string;
+  region?: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  // R2 and most S3-compatible endpoints want path-style addressing; AWS S3 proper
+  // is happy with it too, so default true.
+  forcePathStyle?: boolean;
+  // Optional key prefix (BYOC storage may namespace under a shared bucket). Applied
+  // transparently: callers pass logical keys, the store prepends/strips the prefix.
+  prefix?: string;
+};
+
+/**
+ * An {@link ObjectStore} over the S3 API. Serves the managed Cloudflare R2 bucket,
+ * AWS S3 proper, and any S3-compatible endpoint (custom `endpoint` + path-style).
+ */
+export function createS3Store(config: S3StoreConfig): ObjectStore {
+  const s3 = new S3Client({
+    region: config.region ?? 'auto',
+    endpoint: config.endpoint,
+    forcePathStyle: config.forcePathStyle ?? true,
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+  });
+  const bucket = config.bucket;
+  const prefix = config.prefix ? config.prefix.replace(/\/$/, '') + '/' : '';
+  const withPrefix = (key: string) => prefix + key;
+
+  return {
+    async putObject(opts: { key: string; body: Readable; contentType?: string }) {
+      const upload = new Upload({
+        client: s3,
+        params: {
+          Bucket: bucket,
+          Key: withPrefix(opts.key),
+          Body: opts.body,
+          ContentType: opts.contentType ?? 'application/octet-stream',
+        },
+      });
+      await upload.done();
+    },
+
+    async getObject(key: string) {
+      try {
+        const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: withPrefix(key) }));
+        return {
+          body: res.Body as Readable,
+          contentType: res.ContentType,
+          contentLength: res.ContentLength,
+        };
+      } catch (err) {
+        if (err instanceof Error && (err.name === 'NoSuchKey' || err.name === 'NotFound')) return null;
+        throw err;
+      }
+    },
+
+    async presignGet(
+      key: string,
+      opts: { expiresIn?: number; contentType?: string; disposition?: string } = {},
+    ) {
+      const command = new GetObjectCommand({
+        Bucket: bucket,
+        Key: withPrefix(key),
+        ResponseContentType: opts.contentType,
+        ResponseContentDisposition: opts.disposition,
+      });
+      return getSignedUrl(s3, command, { expiresIn: opts.expiresIn ?? 3600 });
+    },
+
+    async deleteObject(key: string) {
+      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: withPrefix(key) }));
+    },
+
+    async deleteObjects(keys: string[]) {
+      if (keys.length === 0) return;
+      // Batches of 1000 (the S3 DeleteObjects cap). Throws if any object fails, so a
+      // failure aborts the surrounding DB deletion (no orphaned objects once rows are gone).
+      for (let i = 0; i < keys.length; i += 1000) {
+        const chunk = keys.slice(i, i + 1000);
+        const res = await s3.send(
+          new DeleteObjectsCommand({
+            Bucket: bucket,
+            Delete: { Objects: chunk.map((k) => ({ Key: withPrefix(k) })), Quiet: true },
+          }),
+        );
+        if (res.Errors && res.Errors.length > 0) {
+          const first = res.Errors[0];
+          throw new Error(
+            `S3 deleteObjects failed for ${res.Errors.length} object(s): ${first?.Key ?? '?'}, ${first?.Message ?? 'unknown'}`,
+          );
+        }
+      }
+    },
+  };
+}
+
+/**
+ * The managed R2 store, built lazily from env on first use (memoized). Kept out of
+ * module scope so importing has no side effects and a missing config surfaces only
+ * when an object is actually touched.
+ */
+let managedR2: ObjectStore | null = null;
+export function getManagedR2Store(): ObjectStore {
+  if (managedR2) return managedR2;
+  const missing = ['R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'R2_ENDPOINT'].filter(
+    (k) => !process.env[k],
+  );
+  if (missing.length) {
+    throw new Error(`Missing R2 env vars: ${missing.join(', ')}`);
+  }
+  managedR2 = createS3Store({
+    endpoint: process.env.R2_ENDPOINT!,
+    region: 'auto',
+    bucket: process.env.R2_BUCKET!,
+    accessKeyId: process.env.R2_ACCESS_KEY_ID!,
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
+    forcePathStyle: true,
+  });
+  return managedR2;
+}

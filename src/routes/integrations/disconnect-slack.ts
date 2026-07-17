@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { slackIntegrations } from '../../db/schema/index.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
@@ -42,7 +42,8 @@ export function registerDisconnectOrgSlack(app: OpenAPIHono<AppEnv>): void {
       } catch {
         // can't decrypt/revoke, disconnect anyway
       }
-      await db.delete(slackIntegrations).where(eq(slackIntegrations.orgId, orgId));
+      const dataDb = await getDataDb(orgId);
+      await dataDb.delete(slackIntegrations).where(eq(slackIntegrations.orgId, orgId));
     }
     c.get('log').info(
       { event: 'integration.slack.disconnected', orgId, userId: c.get('user').id },

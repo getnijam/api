@@ -3,6 +3,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { orgs, runs, testExecutions } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
@@ -38,7 +39,10 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
     const { executions, shardIndex } = c.req.valid('json');
     const key = c.get('secretKey');
 
-    const run = await db.query.runs.findFirst({
+    // Run/execution data lives in the org's data DB (control today); billing lookups
+    // (orgs/usage) stay on the control db.
+    const dataDb = await getDataDb(key.orgId);
+    const run = await dataDb.query.runs.findFirst({
       where: eq(runs.id, runId),
       with: { project: true },
     });
@@ -60,7 +64,7 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
       // Client-provided ids are the PK; onConflictDoNothing makes a retried
       // batch idempotent. (Rename-stitching across runs is computed read-side
       // later by grouping on test_id, falling back to file+title_path.)
-      const inserted = await db
+      const inserted = await dataDb
         .insert(testExecutions)
         .values(
           executions.map((e) => ({
@@ -114,7 +118,7 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
     // per test (a test's highest-retry attempt), not raw per attempt, and NOT sticky:
     // a test that fails an early attempt but passes on retry is flaky, not a failure,
     // so it must be able to clear the flag. Mirrors `testStatus`'s final-attempt rule.
-    const attempts = await db.query.testExecutions.findMany({
+    const attempts = await dataDb.query.testExecutions.findMany({
       where: eq(testExecutions.runId, runId),
       columns: { testId: true, retry: true, status: true },
     });
@@ -125,7 +129,7 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
     }
     const FAILING_STATUSES = new Set(['failed', 'timedOut', 'interrupted']);
     const hadFailure = [...finalStatusByTest.values()].some((t) => FAILING_STATUSES.has(t.status));
-    await db.update(runs).set({ updatedAt: new Date(), hadFailure }).where(eq(runs.id, runId));
+    await dataDb.update(runs).set({ updatedAt: new Date(), hadFailure }).where(eq(runs.id, runId));
 
     c.get('log').info({ event: 'ingest.executions', runId, count: ingestedCount }, 'executions ingested');
     return c.json({ ok: true as const }, 200);

@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
 import { projects } from '../../db/schema/index.js';
+import { getDataDb } from '../../db/data-db.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { assertOrgMember } from '../../services/org.js';
@@ -32,7 +32,8 @@ export function registerCreateProject(app: OpenAPIHono<AppEnv>): void {
     const body = c.req.valid('json');
     await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
 
-    const [project] = await db
+    const dataDb = await getDataDb(orgId);
+    const [project] = await dataDb
       .insert(projects)
       .values({
         orgId,

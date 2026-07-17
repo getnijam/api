@@ -2,6 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { and, desc, eq, isNotNull, lt } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { projects, runs, testExecutions } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
@@ -54,10 +55,12 @@ export function registerGetFailedTests(app: OpenAPIHono<AppEnv>): void {
       return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     }
 
+    const dataDb = await getDataDb(key.orgId);
+
     // The prior attempt: the highest-numbered finalized run for this ciRunId that is
     // below the current attempt (or simply the latest finalized one when no attempt
     // is given). One row per attempt, since shards of an attempt club into one run.
-    const prior = await db.query.runs.findFirst({
+    const prior = await dataDb.query.runs.findFirst({
       where: and(
         eq(runs.projectId, projectId),
         eq(runs.ciRunId, ciRunId),
@@ -73,7 +76,7 @@ export function registerGetFailedTests(app: OpenAPIHono<AppEnv>): void {
       return c.json({ runId: null, ciRunId, attempt: null, tests: [] }, 200);
     }
 
-    const executions = await db.query.testExecutions.findMany({
+    const executions = await dataDb.query.testExecutions.findMany({
       where: eq(testExecutions.runId, prior.id),
     });
 

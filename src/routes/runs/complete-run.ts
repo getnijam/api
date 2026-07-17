@@ -2,6 +2,7 @@ import { createRoute } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { projects, runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
@@ -34,9 +35,11 @@ export function registerCompleteRun(app: OpenAPIHono<AppEnv>): void {
     // Unknown project, or one this key isn't scoped to → same 404 (anti-enumeration).
     if (!project || !keyAllowsProject(key, project)) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
+    const dataDb = await getDataDb(key.orgId);
+
     // Resolve the clubbed run by the same correlation key createRun builds.
     const groupKey = `${ciRunId}#${ciRunAttempt ?? '1'}`;
-    const run = await db.query.runs.findFirst({
+    const run = await dataDb.query.runs.findFirst({
       where: and(eq(runs.projectId, projectId), eq(runs.groupKey, groupKey)),
       with: { project: true },
     });

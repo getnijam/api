@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq, sql } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
@@ -34,7 +34,8 @@ export function registerFinalizeRun(app: OpenAPIHono<AppEnv>): void {
     const { finishedAt, shardIndex } = c.req.valid('json');
     const key = c.get('secretKey');
 
-    const run = await db.query.runs.findFirst({ where: eq(runs.id, id), with: { project: true } });
+    const dataDb = await getDataDb(key.orgId);
+    const run = await dataDb.query.runs.findFirst({ where: eq(runs.id, id), with: { project: true } });
     if (!run || !keyAllowsProject(key, run.project)) return c.json(apiError('RUN_NOT_FOUND'), 404);
 
     // Sharded run (`--shard=i/N`): each shard finalizes independently, so record this
@@ -45,7 +46,7 @@ export function registerFinalizeRun(app: OpenAPIHono<AppEnv>): void {
     if (run.shardTotal) {
       let reported = run.shardsReported;
       if (shardIndex != null) {
-        const [updated] = await db
+        const [updated] = await dataDb
           .update(runs)
           .set({
             shardsReported: sql`(SELECT array_agg(DISTINCT e) FROM unnest(array_append(${runs.shardsReported}, ${shardIndex}::int)) AS e)`,

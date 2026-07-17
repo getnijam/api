@@ -15,6 +15,9 @@ const STALE_AFTER_MS = 60 * 60 * 1000; // 1 hour
  */
 export async function reapStaleRuns(now: Date = new Date()): Promise<number> {
   const cutoff = new Date(now.getTime() - STALE_AFTER_MS);
+  // BYOC (Phase 2): this global sweep covers only the control DB. Once orgs run
+  // their own tenant DBs, the reaper must also enumerate active BYO-DB orgs and
+  // sweep each tenant DB (there is no single org anchor here). See plans/BYOC_PLAN.md.
   const swept = await db
     .update(runs)
     .set({ status: 'canceled', finishedAt: now, updatedAt: now })

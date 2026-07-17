@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
@@ -31,21 +31,24 @@ export function registerListRunFilters(app: OpenAPIHono<AppEnv>): void {
     const project = await findProjectForMember(projectId, c.get('user').id);
     if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
-    const branchRows = await db
+    // Run data lives in the project's org data DB (control today).
+    const dataDb = await getDataDb(project.orgId);
+
+    const branchRows = await dataDb
       .selectDistinct({ branch: runs.branch })
       .from(runs)
       .where(and(eq(runs.projectId, projectId), isNotNull(runs.branch)))
       .orderBy(runs.branch);
 
     // One row per author email (DISTINCT ON), carrying a display name.
-    const userRows = await db
+    const userRows = await dataDb
       .selectDistinctOn([runs.authorEmail], { email: runs.authorEmail, name: runs.authorName })
       .from(runs)
       .where(and(eq(runs.projectId, projectId), isNotNull(runs.authorEmail)))
       .orderBy(runs.authorEmail);
 
     // Distinct environments (incl. the null row, so we can flag "unset").
-    const envRows = await db
+    const envRows = await dataDb
       .selectDistinct({ environment: runs.environment })
       .from(runs)
       .where(eq(runs.projectId, projectId))

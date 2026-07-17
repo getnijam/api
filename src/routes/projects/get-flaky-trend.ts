@@ -1,8 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { and, eq, gte, isNotNull, sql } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
 import { runs } from '../../db/schema/index.js';
+import { getDataDb } from '../../db/data-db.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { findProjectForMember } from '../../services/org.js';
@@ -38,7 +38,8 @@ export function registerGetProjectFlakyTrend(app: OpenAPIHono<AppEnv>): void {
     const since = new Date(Date.now() - TREND_DAYS * 24 * 60 * 60 * 1000);
     const day = sql<string>`to_char(${runs.createdAt}, 'YYYY-MM-DD')`;
 
-    const rows = await db
+    const dataDb = await getDataDb(project.orgId);
+    const rows = await dataDb
       .select({ date: day, count: sql<number>`coalesce(sum(${runs.statFlaky}), 0)::int` })
       .from(runs)
       .where(

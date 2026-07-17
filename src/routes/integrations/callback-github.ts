@@ -1,6 +1,6 @@
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import * as Sentry from '@sentry/node';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { githubInstallations } from '../../db/schema/index.js';
 import { assertOrgAdmin } from '../../services/org.js';
 import { fetchInstallation } from '../../services/github-app.js';
@@ -52,7 +52,8 @@ export function registerGithubCallback(app: OpenAPIHono<AppEnv>): void {
 
       // Upsert: on reconnect refresh the installation id + account + health, keeping
       // the behaviour toggles.
-      await db
+      const dataDb = await getDataDb(orgId);
+      await dataDb
         .insert(githubInstallations)
         .values({
           orgId,

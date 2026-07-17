@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { githubInstallations } from '../../db/schema/index.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
@@ -31,7 +31,8 @@ export function registerDisconnectOrgGithub(app: OpenAPIHono<AppEnv>): void {
     await assertOrgAdmin(c.get('user').id, orgId);
     // We only drop our record, the GitHub App stays installed until the user removes
     // it from their GitHub org/repo settings (we can't uninstall on their behalf).
-    await db.delete(githubInstallations).where(eq(githubInstallations.orgId, orgId));
+    const dataDb = await getDataDb(orgId);
+    await dataDb.delete(githubInstallations).where(eq(githubInstallations.orgId, orgId));
     c.get('log').info(
       { event: 'integration.github.disconnected', orgId, userId: c.get('user').id },
       'github disconnected',

@@ -1,6 +1,6 @@
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import * as Sentry from '@sentry/node';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { slackIntegrations } from '../../db/schema/index.js';
 import { encryptSecret } from '../../lib/crypto.js';
 import { assertOrgAdmin } from '../../services/org.js';
@@ -43,7 +43,8 @@ export function registerSlackCallback(app: OpenAPIHono<AppEnv>): void {
 
       // Upsert the connection. On reconnect we refresh the token + workspace +
       // health, but preserve the existing routing/behaviour config.
-      await db
+      const dataDb = await getDataDb(orgId);
+      await dataDb
         .insert(slackIntegrations)
         .values({
           orgId,

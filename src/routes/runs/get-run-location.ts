@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb, resolveOrgForRun } from '../../db/data-db.js';
 import { runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
@@ -27,7 +27,13 @@ const getRunLocationRoute = createRoute({
 export function registerGetRunLocation(app: OpenAPIHono<AppEnv>): void {
   app.openapi(getRunLocationRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const run = await db.query.runs.findFirst({
+    // Flat run route: resolve the owning org (control) before touching run data.
+    // Missing → 404 (anti-enumeration).
+    const orgId = await resolveOrgForRun(id);
+    if (!orgId) return c.json(apiError('RUN_NOT_FOUND'), 404);
+    const dataDb = await getDataDb(orgId);
+
+    const run = await dataDb.query.runs.findFirst({
       where: eq(runs.id, id),
       with: { project: true },
     });

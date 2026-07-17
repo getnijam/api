@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/node';
 import { and, desc, eq, isNotNull, ne } from 'drizzle-orm';
-import { db } from '../db/client.js';
+import type { Db } from '../db/client.js';
+import { getDataDb } from '../db/data-db.js';
 import { runs } from '../db/schema/index.js';
 import type { Project, Run } from '../db/schema/index.js';
 import { githubConfigured, getInstallationOctokit } from './github-app.js';
@@ -70,7 +71,8 @@ export async function dispatchRunStarted(input: { run: Run; project: Project }):
       detailsUrl: runWebUrl(orgId, project.id, run.id),
       output: { title: 'Tests running…', summary: 'Nijam is recording this run.' },
     });
-    await db
+    const dataDb = await getDataDb(orgId);
+    await dataDb
       .update(runs)
       .set({ githubCheckRunId: checkRunId, updatedAt: new Date() })
       .where(eq(runs.id, run.id));
@@ -98,6 +100,7 @@ export async function dispatchRunFinalized(input: {
 }): Promise<void> {
   const { run, counts, finishedAt } = input;
   const orgId = run.project.orgId;
+  const dataDb = await getDataDb(orgId);
   try {
     const installation = await gate(run, orgId);
     if (!installation) return;
@@ -159,14 +162,14 @@ export async function dispatchRunFinalized(input: {
     // 2) Sticky PR comment, update the prior run's comment for this PR, else post new.
     if (installation.postComments && run.prNumber) {
       const body = buildComment(outcome);
-      const existingId = await stickyCommentId(run.projectId, run.prNumber, run.id);
+      const existingId = await stickyCommentId(dataDb, run.projectId, run.prNumber, run.id);
       let commentId = existingId;
       if (existingId) {
         await updateIssueComment(octokit, run.repository!, existingId, body);
       } else {
         commentId = await createIssueComment(octokit, run.repository!, run.prNumber, body);
       }
-      await db
+      await dataDb
         .update(runs)
         .set({ githubCommentId: commentId, updatedAt: new Date() })
         .where(eq(runs.id, run.id));
@@ -186,11 +189,12 @@ export async function dispatchRunFinalized(input: {
 
 /** The most recent prior run's comment id for this (project, PR), the sticky target. */
 async function stickyCommentId(
+  dataDb: Db,
   projectId: string,
   prNumber: number,
   currentRunId: string,
 ): Promise<string | null> {
-  const row = await db.query.runs.findFirst({
+  const row = await dataDb.query.runs.findFirst({
     where: and(
       eq(runs.projectId, projectId),
       eq(runs.prNumber, prNumber),

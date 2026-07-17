@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { slackIntegrations } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
@@ -48,7 +48,8 @@ export function registerUpdateOrgSlack(app: OpenAPIHono<AppEnv>): void {
     if (body.detailLevel !== undefined) set.detailLevel = body.detailLevel;
     if (body.layout !== undefined) set.layout = body.layout;
 
-    const [updated] = await db
+    const dataDb = await getDataDb(orgId);
+    const [updated] = await dataDb
       .update(slackIntegrations)
       .set(set)
       .where(eq(slackIntegrations.orgId, orgId))

@@ -1,6 +1,7 @@
 import { and, desc, eq, isNotNull, lt } from 'drizzle-orm';
 import * as Sentry from '@sentry/node';
-import { db } from '../db/client.js';
+import type { Db } from '../db/client.js';
+import { getDataDb } from '../db/data-db.js';
 import { runs } from '../db/schema/index.js';
 import type { Run, Project, TestExecution, SlackIntegration } from '../db/schema/index.js';
 import { testStatus } from './run-detail.js';
@@ -21,9 +22,9 @@ function webUrl(): string {
 }
 
 /** Did the previous finalized run on the same branch pass? (drives `regression`). */
-async function previousRunPassed(run: Run): Promise<boolean | null> {
+async function previousRunPassed(dataDb: Db, run: Run): Promise<boolean | null> {
   if (!run.branch) return null;
-  const prev = await db.query.runs.findFirst({
+  const prev = await dataDb.query.runs.findFirst({
     where: and(
       eq(runs.projectId, run.projectId),
       eq(runs.branch, run.branch),
@@ -37,6 +38,7 @@ async function previousRunPassed(run: Run): Promise<boolean | null> {
 }
 
 async function shouldPost(
+  dataDb: Db,
   integration: SlackIntegration,
   run: Run,
   summary: RunAggregate,
@@ -52,7 +54,7 @@ async function shouldPost(
       // Strictly a failure right after a green run on the same branch. No previous
       // run, an unknown branch, or an already-failing previous run all stay quiet.
       if (summary.failed === 0) return false;
-      return (await previousRunPassed(run)) === true;
+      return (await previousRunPassed(dataDb, run)) === true;
     }
     default:
       return false;
@@ -98,6 +100,7 @@ export interface DispatchInput {
 export async function dispatchRunNotification(input: DispatchInput): Promise<void> {
   const { run, executions, summary, finishedAt } = input;
   const orgId = run.project.orgId;
+  const dataDb = await getDataDb(orgId);
   try {
     const integration = await getOrgIntegration(orgId);
     if (!integration) return; // Slack not connected for this org
@@ -118,7 +121,7 @@ export async function dispatchRunNotification(input: DispatchInput): Promise<voi
     const channelId = projectSetting?.channelId ?? integration.defaultChannelId;
     if (!channelId) return;
 
-    if (!(await shouldPost(integration, run, summary))) return;
+    if (!(await shouldPost(dataDb, integration, run, summary))) return;
 
     const durationSec = Math.max(0, Math.round((finishedAt.getTime() - run.startedAt.getTime()) / 1000));
     const message = buildRunMessage({

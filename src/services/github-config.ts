@@ -1,11 +1,17 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { getDataDb, resolveOrgForProject } from '../db/data-db.js';
 import { githubInstallations, projectGithubSettings } from '../db/schema/index.js';
 import type { GithubInstallation, ProjectGithubSetting } from '../db/schema/index.js';
 
+// GitHub installation + per-project settings are testing-operations data (they live
+// in the org's data DB, the tenant DB under BYOC). Org-anchored helpers resolve that
+// data DB internally so callers stay unchanged. See plans/BYOC_PLAN.md.
+
 /** The org's GitHub App installation row, or null when not connected. */
 export async function getOrgInstallation(orgId: string): Promise<GithubInstallation | null> {
-  const row = await db.query.githubInstallations.findFirst({
+  const dataDb = await getDataDb(orgId);
+  const row = await dataDb.query.githubInstallations.findFirst({
     where: eq(githubInstallations.orgId, orgId),
   });
   return row ?? null;
@@ -15,6 +21,11 @@ export async function getOrgInstallation(orgId: string): Promise<GithubInstallat
  * Find any org that has claimed a given GitHub installation id. Used by the setup
  * callback to refuse linking an installation that's already bound to another org
  * (anti cross-tenant hijack).
+ *
+ * BYOC (Phase 2 caveat): this is a GLOBAL lookup with no org anchor, so it cannot be
+ * routed to a single tenant DB (same class of problem as `secret_keys`). It stays on
+ * the control DB; once installations can live in tenant DBs the anti-hijack check
+ * needs a control-side installation_id -> org_id index. See plans/BYOC_PLAN.md.
  */
 export async function getInstallationByGithubId(
   installationId: string,
@@ -29,7 +40,10 @@ export async function getInstallationByGithubId(
 export async function getProjectGithubSetting(
   projectId: string,
 ): Promise<ProjectGithubSetting | null> {
-  const row = await db.query.projectGithubSettings.findFirst({
+  const orgId = await resolveOrgForProject(projectId);
+  if (!orgId) return null;
+  const dataDb = await getDataDb(orgId);
+  const row = await dataDb.query.projectGithubSettings.findFirst({
     where: eq(projectGithubSettings.projectId, projectId),
   });
   return row ?? null;
@@ -37,7 +51,8 @@ export async function getProjectGithubSetting(
 
 /** Mark an installation unhealthy (API failure) so the UI can prompt a reconnect. */
 export async function markInstallationError(orgId: string, message: string): Promise<void> {
-  await db
+  const dataDb = await getDataDb(orgId);
+  await dataDb
     .update(githubInstallations)
     .set({ status: 'error', lastError: message.slice(0, 500), updatedAt: new Date() })
     .where(eq(githubInstallations.orgId, orgId));
@@ -45,7 +60,8 @@ export async function markInstallationError(orgId: string, message: string): Pro
 
 /** Clear the error state after a successful API call. */
 export async function clearInstallationError(orgId: string): Promise<void> {
-  await db
+  const dataDb = await getDataDb(orgId);
+  await dataDb
     .update(githubInstallations)
     .set({ status: 'connected', lastError: null, updatedAt: new Date() })
     .where(eq(githubInstallations.orgId, orgId));

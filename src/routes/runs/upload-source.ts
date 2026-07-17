@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { runs, specSources } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
@@ -33,10 +33,11 @@ export function registerUploadRunSource(app: OpenAPIHono<AppEnv>): void {
     const { file, content } = c.req.valid('json');
     const key = c.get('secretKey');
 
-    const run = await db.query.runs.findFirst({ where: eq(runs.id, runId), with: { project: true } });
+    const dataDb = await getDataDb(key.orgId);
+    const run = await dataDb.query.runs.findFirst({ where: eq(runs.id, runId), with: { project: true } });
     if (!run || !keyAllowsProject(key, run.project)) return c.json(apiError('RUN_NOT_FOUND'), 404);
 
-    await db
+    await dataDb
       .insert(specSources)
       .values({ runId, file, content, sizeBytes: Buffer.byteLength(content, 'utf8') })
       .onConflictDoNothing({ target: [specSources.runId, specSources.file] });

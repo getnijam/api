@@ -2,6 +2,7 @@ import { createRoute } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { projects, runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
@@ -37,6 +38,10 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
       return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     }
 
+    // Run data lives in the org's data DB (control today); resolve it once and route
+    // every run read/write/upsert below through it.
+    const dataDb = await getDataDb(key.orgId);
+
     // Shard clubbing: all matrix shards of one CI run share this key, so the first
     // shard inserts the run and the rest get the same id back. `<ciRunId>#<attempt>`
     // keeps re-runs (same run id, new attempt) separate. No CI id → null key →
@@ -48,7 +53,7 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
     // or unparseable (grouping then falls back to startedAt order).
     const ciRunAttempt = body.ciRunId ? Number.parseInt(attempt, 10) || null : null;
 
-    const [inserted] = await db
+    const [inserted] = await dataDb
       .insert(runs)
       .values({
         projectId: body.projectId,
@@ -76,7 +81,7 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
     const run =
       inserted ??
       (groupKey
-        ? await db.query.runs.findFirst({
+        ? await dataDb.query.runs.findFirst({
             where: and(eq(runs.projectId, body.projectId), eq(runs.groupKey, groupKey)),
           })
         : undefined);

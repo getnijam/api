@@ -1,8 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { and, desc, eq, gte, inArray, isNotNull, lte, type SQL } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
+import { getDataDb } from '../../db/data-db.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
 import { findProjectForAccessor } from '../../services/read-access.js';
@@ -49,7 +49,8 @@ export function registerListProjectFailingTests(app: OpenAPIHono<AppEnv>): void 
     ];
     if (to) conditions.push(lte(runs.startedAt, new Date(to)));
 
-    const recentRuns = await db.query.runs.findMany({
+    const dataDb = await getDataDb(project.orgId);
+    const recentRuns = await dataDb.query.runs.findMany({
       where: and(...conditions),
       orderBy: [desc(runs.startedAt)],
       limit: MAX_RUNS,
@@ -57,7 +58,7 @@ export function registerListProjectFailingTests(app: OpenAPIHono<AppEnv>): void 
     });
 
     const execs = recentRuns.length
-      ? await db.query.testExecutions.findMany({
+      ? await dataDb.query.testExecutions.findMany({
           where: inArray(
             testExecutions.runId,
             recentRuns.map((r) => r.id),
