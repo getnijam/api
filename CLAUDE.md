@@ -36,6 +36,7 @@ New routes live in `src/routes/<domain>/`, are registered via a `registerXxx(app
 - **DB**: `uuid().primaryKey().defaultRandom()`, snake_case columns, `timestamp` (UTC, no tz), FKs cascade on delete, explicit `relations()`. Event timestamps from client payloads have no default. **Token columns store sha256 hashes** (`hashToken`), never raw values.
 - **Sessions**: cookie `nijam_session`, 30-day, `HttpOnly; Secure(prod); SameSite=Lax; Path=/`. Raw token in cookie, hash in `sessions.token_hash`. `requireAuth` middleware sets `c.var.user`/`session`.
 - **Naming**: files kebab-case; fns/vars camelCase; types PascalCase; tables snake_case plural; paths kebab-case; env SCREAMING_SNAKE_CASE.
+- **Final newline (STRICT)**: every file MUST end with exactly one trailing newline (the last line is blank / terminated). No file may end without a newline, and none may end with multiple blank lines. Applies to every file type (`.ts`, `.sql`, `.json`, `.md`, config, etc.); enforced by `.editorconfig` (`insert_final_newline`).
 
 ## Current data model & scope (v0.1)
 - Tables: `users`, `sessions`, `email_verification_tokens`, `password_reset_tokens`, `oauth_accounts`, `orgs`, `org_members`, `org_invitations`, `projects`, `secret_keys`, `runs`, `test_executions`, `test_attachments`, `slack_integrations`, `project_slack_settings`, `github_installations`, `project_github_settings`, `org_byoc_configs` (BYOC per-org DSN + storage config, control DB only), `project_locations` / `run_locations` / `github_installation_owners` (BYOC control-side routing stubs; see `plans/BYOC_PLAN.md`).
@@ -48,7 +49,7 @@ New routes live in `src/routes/<domain>/`, are registered via a `registerXxx(app
 
 ## Build & migrations
 - Two tsconfigs: `tsconfig.json` (editor + `typecheck`, `noEmit`, includes `src` + `drizzle.config.ts`, no `rootDir`) and `tsconfig.build.json` (`rootDir: src`, `outDir: dist`). `build` = `tsc -p tsconfig.build.json`; `start` = `node dist/index.js`.
-- Migrations: `npm run db:gen <name>` → review the SQL → commit → `npm run db:migrate`.
+- Migrations: `npm run db:gen <name>` → review the SQL → **append a trailing newline** (drizzle-kit emits the `.sql` without one; the final-newline rule still applies) → commit → `npm run db:migrate`. BYOC tenant migrations use the separate `drizzle.tenant.config.ts` (same trailing-newline fixup).
 - `.env` is loaded by `src/lib/load-env.ts` (`process.loadEnvFile`, resolved relative to the file), imported first in `index.ts` and at the top of `drizzle.config.ts`.
 
 ## Env vars
