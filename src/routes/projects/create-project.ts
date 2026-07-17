@@ -1,7 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import { randomUUID } from 'node:crypto';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { projects } from '../../db/schema/index.js';
-import { getDataDb } from '../../db/data-db.js';
+import { getDataDb, recordProjectLocation } from '../../db/data-db.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { assertOrgMember } from '../../services/org.js';
@@ -32,10 +33,17 @@ export function registerCreateProject(app: OpenAPIHono<AppEnv>): void {
     const body = c.req.valid('json');
     await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
 
+    // Write the control-side routing stub first (with an app-generated id), then insert
+    // the rich project row into the org's data DB. Stub-first so a failure never leaves a
+    // reachable-but-unrouteable project; a stub with no project row is harmless (reads 404).
+    const projectId = randomUUID();
+    await recordProjectLocation(projectId, orgId);
+
     const dataDb = await getDataDb(orgId);
     const [project] = await dataDb
       .insert(projects)
       .values({
+        id: projectId,
         orgId,
         name: body.name,
         description: body.description,

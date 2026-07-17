@@ -1,9 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
-import { getDataDb } from '../../db/data-db.js';
-import { projects, projectSlackSettings } from '../../db/schema/index.js';
+import { getDataDb, resolveOrgForProject } from '../../db/data-db.js';
+import { projectSlackSettings } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { getMembership } from '../../services/org.js';
@@ -36,10 +35,11 @@ export function registerUpdateProjectSlack(app: OpenAPIHono<AppEnv>): void {
     const body = c.req.valid('json');
 
     // Anti-enumeration: non-members get the project's own 404; members who aren't
-    // admins get 403.
-    const project = await db.query.projects.findFirst({ where: eq(projects.id, projectId) });
-    if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
-    const member = await getMembership(c.get('user').id, project.orgId);
+    // admins get 403. Org resolves from the control-side routing stub (the project row
+    // lives in the org's data DB under BYOC).
+    const orgId = await resolveOrgForProject(projectId);
+    if (!orgId) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
+    const member = await getMembership(c.get('user').id, orgId);
     if (!member) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     if (member.role !== 'admin') throw new HttpError(403, 'FORBIDDEN');
 
@@ -48,7 +48,7 @@ export function registerUpdateProjectSlack(app: OpenAPIHono<AppEnv>): void {
     // Dedupe (preserve order), the allow-list is a set; empty = every branch.
     const branches = [...new Set(body.branches ?? [])];
 
-    const dataDb = await getDataDb(project.orgId);
+    const dataDb = await getDataDb(orgId);
     await dataDb
       .insert(projectSlackSettings)
       .values({ projectId, enabled: body.enabled, channelId, channelName, branches })
@@ -59,7 +59,7 @@ export function registerUpdateProjectSlack(app: OpenAPIHono<AppEnv>): void {
 
     const [setting, integration] = await Promise.all([
       getProjectSetting(projectId),
-      getOrgIntegration(project.orgId),
+      getOrgIntegration(orgId),
     ]);
     c.get('log').info(
       { event: 'integration.project.slack.updated', projectId, userId: c.get('user').id },

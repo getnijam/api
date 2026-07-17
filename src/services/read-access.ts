@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { Context } from 'hono';
-import { db } from '../db/client.js';
+import { getDataDb } from '../db/data-db.js';
 import { projects } from '../db/schema/index.js';
 import type { Project } from '../db/schema/index.js';
 import type { AppEnv } from '../lib/types.js';
@@ -24,7 +24,9 @@ export async function findProjectForAccessor(
 ): Promise<Project | null> {
   const key = c.get('secretKey');
   if (key) {
-    const project = await db.query.projects.findFirst({ where: eq(projects.id, projectId) });
+    // A key is org-scoped, so its data DB is the key's org (the tenant DB under BYOC).
+    const dataDb = await getDataDb(key.orgId);
+    const project = await dataDb.query.projects.findFirst({ where: eq(projects.id, projectId) });
     if (!project || !keyAllowsProject(key, project)) return null;
     return project;
   }

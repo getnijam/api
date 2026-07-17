@@ -4,7 +4,7 @@ import { getDataDb } from '../../db/data-db.js';
 import { githubInstallations } from '../../db/schema/index.js';
 import { assertOrgAdmin } from '../../services/org.js';
 import { fetchInstallation } from '../../services/github-app.js';
-import { getInstallationByGithubId } from '../../services/github-config.js';
+import { getInstallationByGithubId, recordInstallationOwner } from '../../services/github-config.js';
 import { verifyState } from '../../services/github-state.js';
 import type { AppEnv } from '../../lib/types.js';
 import { webUrl } from './schemas.js';
@@ -76,6 +76,10 @@ export function registerGithubCallback(app: OpenAPIHono<AppEnv>): void {
             updatedAt: new Date(),
           },
         });
+
+      // Claim the installation id in the control-side ownership index (anti-hijack; the
+      // installation row itself lives in the org's data DB under BYOC).
+      await recordInstallationOwner(installationId, orgId);
 
       c.get('log').info(
         { event: 'integration.github.connected', orgId },

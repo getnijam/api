@@ -2,8 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import * as Sentry from '@sentry/node';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
-import { getDataDb } from '../../db/data-db.js';
+import { getDataDb, resolveOrgForProject, deleteProjectLocation } from '../../db/data-db.js';
 import { projects, runs, testExecutions, testAttachments } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
@@ -33,14 +32,15 @@ const deleteProjectRoute = createRoute({
 export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
   app.openapi(deleteProjectRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const project = await db.query.projects.findFirst({ where: eq(projects.id, id) });
-    // Missing OR not-a-member of the project's org → 404 (anti-enumeration).
-    if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
-    const member = await getMembership(c.get('user').id, project.orgId);
+    // Resolve the owning org from the control-side routing stub (the project row itself
+    // lives in the org's data DB under BYOC). Missing stub → 404 (anti-enumeration).
+    const orgId = await resolveOrgForProject(id);
+    if (!orgId) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
+    const member = await getMembership(c.get('user').id, orgId);
     if (!member) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     // Only admins can delete a project.
     if (member.role !== 'admin') return c.json(apiError('FORBIDDEN'), 403);
-    const dataDb = await getDataDb(project.orgId);
+    const dataDb = await getDataDb(orgId);
 
     // Every stored artifact (trace/screenshot/video) for the project, joined
     // attachment → execution → run. Spec sources live inline in the DB.
@@ -53,7 +53,7 @@ export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
 
     // Purge R2 first and abort if it fails, so we never delete the DB rows while
     // their objects linger orphaned in storage. May take a while for big projects.
-    const store = await getArtifactStore(project.orgId);
+    const store = await getArtifactStore(orgId);
     try {
       await store.deleteObjects(assets.map((a) => a.objectKey));
     } catch (err) {
@@ -64,6 +64,8 @@ export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
 
     // Runs → executions → attachments → spec_sources cascade via their FKs.
     await dataDb.delete(projects).where(eq(projects.id, id));
+    // Drop the control-side routing stubs (the project and its runs are gone).
+    await deleteProjectLocation(id);
     c.get('log').info({ event: 'project.deleted', projectId: id, userId: c.get('user').id }, 'project deleted');
     return c.json({ ok: true as const }, 200);
   });

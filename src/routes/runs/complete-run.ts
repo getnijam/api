@@ -1,7 +1,6 @@
 import { createRoute } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
 import { getDataDb } from '../../db/data-db.js';
 import { projects, runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
@@ -30,12 +29,11 @@ export function registerCompleteRun(app: OpenAPIHono<AppEnv>): void {
   app.openapi(completeRunRoute, async (c) => {
     const { projectId, ciRunId, ciRunAttempt } = c.req.valid('json');
     const key = c.get('secretKey');
+    const dataDb = await getDataDb(key.orgId);
 
-    const project = await db.query.projects.findFirst({ where: eq(projects.id, projectId) });
+    const project = await dataDb.query.projects.findFirst({ where: eq(projects.id, projectId) });
     // Unknown project, or one this key isn't scoped to → same 404 (anti-enumeration).
     if (!project || !keyAllowsProject(key, project)) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
-
-    const dataDb = await getDataDb(key.orgId);
 
     // Resolve the clubbed run by the same correlation key createRun builds.
     const groupKey = `${ciRunId}#${ciRunAttempt ?? '1'}`;
