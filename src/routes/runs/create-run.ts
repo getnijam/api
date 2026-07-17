@@ -1,8 +1,7 @@
 import { createRoute } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
-import { getDataDb } from '../../db/data-db.js';
+import { getDataDb, recordRunLocation } from '../../db/data-db.js';
 import { projects, runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
@@ -31,16 +30,16 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
     const body = c.req.valid('json');
     const key = c.get('secretKey');
 
-    const project = await db.query.projects.findFirst({ where: eq(projects.id, body.projectId) });
+    // Projects + run data live in the org's data DB (the tenant DB under BYOC); the key
+    // gives us the org, so resolve the data DB first and read/write everything through it.
+    const dataDb = await getDataDb(key.orgId);
+
+    const project = await dataDb.query.projects.findFirst({ where: eq(projects.id, body.projectId) });
     // Unknown project, or a project this key isn't scoped to → same 404
     // (a key must not be able to probe which project UUIDs exist elsewhere).
     if (!project || !keyAllowsProject(key, project)) {
       return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     }
-
-    // Run data lives in the org's data DB (control today); resolve it once and route
-    // every run read/write/upsert below through it.
-    const dataDb = await getDataDb(key.orgId);
 
     // Shard clubbing: all matrix shards of one CI run share this key, so the first
     // shard inserts the run and the rest get the same id back. `<ciRunId>#<attempt>`
@@ -87,6 +86,11 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
         : undefined);
 
     if (!run) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
+
+    // Only the shard that opened the run records its control-side routing stub (so flat
+    // session reads can resolve the org). Shard joiners reuse the run whose stub already
+    // exists. Idempotent, so a retried create is safe.
+    if (inserted) await recordRunLocation(inserted.id, inserted.projectId, key.orgId);
 
     // Only the shard that actually opened the run posts the in-progress PR check
     // (fire-and-forget, soft-fail, never blocks ingestion).

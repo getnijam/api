@@ -6,6 +6,7 @@ import { githubInstallations } from '../../db/schema/index.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { assertOrgAdmin } from '../../services/org.js';
+import { clearInstallationOwner } from '../../services/github-config.js';
 import type { AppEnv } from '../../lib/types.js';
 import { GitHubOkResponse } from './schemas.js';
 
@@ -33,6 +34,8 @@ export function registerDisconnectOrgGithub(app: OpenAPIHono<AppEnv>): void {
     // it from their GitHub org/repo settings (we can't uninstall on their behalf).
     const dataDb = await getDataDb(orgId);
     await dataDb.delete(githubInstallations).where(eq(githubInstallations.orgId, orgId));
+    // Release the control-side ownership claim so the installation can be re-linked.
+    await clearInstallationOwner(orgId);
     c.get('log').info(
       { event: 'integration.github.disconnected', orgId, userId: c.get('user').id },
       'github disconnected',

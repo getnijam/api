@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { getDataDb, resolveOrgForAttachment } from '../../db/data-db.js';
+import { getDataDb, resolveOrgForRun } from '../../db/data-db.js';
 import { testAttachments } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
@@ -14,12 +14,16 @@ const SIGNED_URL_TTL = 15 * 60; // 15 minutes
 
 const getArtifactUrlRoute = createRoute({
   method: 'get',
-  path: '/v1/attachments/{attachmentId}/url',
+  // Nested under the run so a bare attachment id (which carries no org anchor) can be
+  // routed to the owning org's data DB under BYOC (via run_locations). See plans/BYOC_PLAN.md.
+  path: '/v1/runs/{runId}/attachments/{attachmentId}/url',
   operationId: 'getArtifactUrl',
   tags: ['runs'],
   summary: 'Mint a short-lived (15 min) presigned URL for an artifact, on demand',
   middleware: [requireReadAccess] as const,
-  request: { params: z.object({ attachmentId: z.string().uuid() }) },
+  request: {
+    params: z.object({ runId: z.string().uuid(), attachmentId: z.string().uuid() }),
+  },
   responses: {
     200: { content: { 'application/json': { schema: ArtifactUrlResponse } }, description: 'OK' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
@@ -29,10 +33,10 @@ const getArtifactUrlRoute = createRoute({
 
 export function registerGetArtifactUrl(app: OpenAPIHono<AppEnv>): void {
   app.openapi(getArtifactUrlRoute, async (c) => {
-    const { attachmentId } = c.req.valid('param');
+    const { runId, attachmentId } = c.req.valid('param');
 
-    // Flat artifact route: resolve the owning org (control) before opening the data DB.
-    const orgId = await resolveOrgForAttachment(attachmentId);
+    // Resolve the run's owning org (control) before opening the data DB under BYOC.
+    const orgId = await resolveOrgForRun(runId);
     if (!orgId) return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
     const dataDb = await getDataDb(orgId);
 
@@ -40,8 +44,12 @@ export function registerGetArtifactUrl(app: OpenAPIHono<AppEnv>): void {
       where: eq(testAttachments.id, attachmentId),
       with: { execution: { with: { run: { with: { project: true } } } } },
     });
-    // Missing OR outside the caller's access → 404 (anti-enumeration).
-    if (!attachment) return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
+    // Missing OR outside the caller's access → 404 (anti-enumeration). Also require the
+    // attachment to belong to the run in the path, so a caller can't pair an accessible
+    // runId with an attachment from a different run.
+    if (!attachment || attachment.execution.run.id !== runId) {
+      return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
+    }
     if (!(await accessorAllowsProject(c, attachment.execution.run.project))) {
       return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
     }

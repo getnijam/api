@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import * as Sentry from '@sentry/node';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { getDataDb, resolveOrgForRun } from '../../db/data-db.js';
+import { getDataDb, resolveOrgForRun, deleteRunLocation } from '../../db/data-db.js';
 import { runs, testExecutions, testAttachments } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
@@ -63,6 +63,8 @@ export function registerDeleteRun(app: OpenAPIHono<AppEnv>): void {
 
     // executions → attachments, plus spec_sources, cascade via their FKs.
     await dataDb.delete(runs).where(eq(runs.id, id));
+    // Drop the control-side routing stub (its run is gone).
+    await deleteRunLocation(id);
     c.get('log').info({ event: 'run.deleted', runId: id, userId: c.get('user').id }, 'run deleted');
     return c.json({ ok: true as const }, 200);
   });

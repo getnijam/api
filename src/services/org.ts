@@ -1,5 +1,6 @@
 import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { getDataDb, resolveOrgForProject } from '../db/data-db.js';
 import { orgs, orgMembers, projects } from '../db/schema/index.js';
 import type { Org, OrgMember, Project } from '../db/schema/index.js';
 import { HttpError } from '../lib/errors.js';
@@ -124,7 +125,9 @@ export async function leaveOrg(orgId: string, userId: string): Promise<void> {
 
 /** Number of projects in an org, gates org deletion (must be empty first). */
 export async function countOrgProjects(orgId: string): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(projects).where(eq(projects.orgId, orgId));
+  // Projects live in the org's data DB (the tenant DB under BYOC).
+  const dataDb = await getDataDb(orgId);
+  const [row] = await dataDb.select({ n: count() }).from(projects).where(eq(projects.orgId, orgId));
   return Number(row?.n ?? 0);
 }
 
@@ -186,8 +189,13 @@ export async function findProjectForMember(
   projectId: string,
   userId: string,
 ): Promise<Project | null> {
-  const project = await db.query.projects.findFirst({ where: eq(projects.id, projectId) });
-  if (!project) return null;
-  const m = await getMembership(userId, project.orgId);
-  return m ? project : null;
+  // Resolve the owning org from the control-side routing stub, gate on membership, then
+  // load the rich project row from the org's data DB (the tenant DB under BYOC).
+  const orgId = await resolveOrgForProject(projectId);
+  if (!orgId) return null;
+  const m = await getMembership(userId, orgId);
+  if (!m) return null;
+  const dataDb = await getDataDb(orgId);
+  const project = await dataDb.query.projects.findFirst({ where: eq(projects.id, projectId) });
+  return project ?? null;
 }

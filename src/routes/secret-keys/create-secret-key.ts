@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { projects } from '../../db/schema/index.js';
 import type { Project } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
@@ -35,11 +35,13 @@ export function registerCreateSecretKey(app: OpenAPIHono<AppEnv>): void {
     const body = c.req.valid('json');
     await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
 
-    // For a project-scoped key, the project must live in this org.
+    // For a project-scoped key, the project must live in this org (in the org's data DB
+    // under BYOC). The key row itself always stays in the control DB.
     let project: Project | null = null;
     if (body.scope === 'project') {
+      const dataDb = await getDataDb(orgId);
       project =
-        (await db.query.projects.findFirst({
+        (await dataDb.query.projects.findFirst({
           where: and(eq(projects.id, body.projectId!), eq(projects.orgId, orgId)),
         })) ?? null;
       if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);

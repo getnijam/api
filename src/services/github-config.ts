@@ -1,8 +1,16 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { getDataDb, resolveOrgForProject } from '../db/data-db.js';
-import { githubInstallations, projectGithubSettings } from '../db/schema/index.js';
-import type { GithubInstallation, ProjectGithubSetting } from '../db/schema/index.js';
+import {
+  githubInstallations,
+  githubInstallationOwners,
+  projectGithubSettings,
+} from '../db/schema/index.js';
+import type {
+  GithubInstallation,
+  GithubInstallationOwner,
+  ProjectGithubSetting,
+} from '../db/schema/index.js';
 
 // GitHub installation + per-project settings are testing-operations data (they live
 // in the org's data DB, the tenant DB under BYOC). Org-anchored helpers resolve that
@@ -18,22 +26,35 @@ export async function getOrgInstallation(orgId: string): Promise<GithubInstallat
 }
 
 /**
- * Find any org that has claimed a given GitHub installation id. Used by the setup
- * callback to refuse linking an installation that's already bound to another org
- * (anti cross-tenant hijack).
- *
- * BYOC (Phase 2 caveat): this is a GLOBAL lookup with no org anchor, so it cannot be
- * routed to a single tenant DB (same class of problem as `secret_keys`). It stays on
- * the control DB; once installations can live in tenant DBs the anti-hijack check
- * needs a control-side installation_id -> org_id index. See plans/BYOC_PLAN.md.
+ * Which org (if any) has claimed a given GitHub installation id. Used by the setup
+ * callback to refuse linking an installation already bound to another org (anti
+ * cross-tenant hijack). This is a GLOBAL lookup with no org anchor, so it cannot be
+ * routed to a single tenant DB; it reads the control-side `github_installation_owners`
+ * index (written on connect, removed on disconnect). See plans/BYOC_PLAN.md.
  */
 export async function getInstallationByGithubId(
   installationId: string,
-): Promise<GithubInstallation | null> {
-  const row = await db.query.githubInstallations.findFirst({
-    where: eq(githubInstallations.installationId, installationId),
+): Promise<GithubInstallationOwner | null> {
+  const row = await db.query.githubInstallationOwners.findFirst({
+    where: eq(githubInstallationOwners.installationId, installationId),
   });
   return row ?? null;
+}
+
+/** Claim an installation id for an org in the control-side ownership index (on connect). */
+export async function recordInstallationOwner(
+  installationId: string,
+  orgId: string,
+): Promise<void> {
+  await db
+    .insert(githubInstallationOwners)
+    .values({ installationId, orgId })
+    .onConflictDoUpdate({ target: githubInstallationOwners.installationId, set: { orgId } });
+}
+
+/** Release an org's installation-ownership claims (on disconnect). */
+export async function clearInstallationOwner(orgId: string): Promise<void> {
+  await db.delete(githubInstallationOwners).where(eq(githubInstallationOwners.orgId, orgId));
 }
 
 /** A project's GitHub override row, or null (inherit the org default). */

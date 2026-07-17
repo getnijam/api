@@ -1,8 +1,9 @@
 import * as Sentry from '@sentry/node';
 import { count, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { orgMembers, orgs, projects, users } from '../db/schema/index.js';
+import { orgMembers, orgs, users } from '../db/schema/index.js';
 import { HttpError } from '../lib/errors.js';
+import { countOrgProjects } from './org.js';
 import { deleteObject } from './storage.js';
 
 /** An org that blocks deletion (caller is its only admin, but other members remain). */
@@ -50,14 +51,12 @@ export async function assessDeletion(userId: string): Promise<DeletionAssessment
     .where(inArray(orgMembers.orgId, orgIds))
     .groupBy(orgMembers.orgId);
 
-  const projectCounts = await db
-    .select({ orgId: projects.orgId, total: count() })
-    .from(projects)
-    .where(inArray(projects.orgId, orgIds))
-    .groupBy(projects.orgId);
+  // Projects can live in per-org tenant DBs under BYOC, so count each org through its
+  // data DB rather than one grouped control-DB query (projectCount is display-only).
+  const projectMap = new Map<string, number>();
+  for (const orgId of orgIds) projectMap.set(orgId, await countOrgProjects(orgId));
 
   const memberMap = new Map(memberCounts.map((r) => [r.orgId, r]));
-  const projectMap = new Map(projectCounts.map((r) => [r.orgId, Number(r.total)]));
 
   const blockingOrgs: BlockingOrg[] = [];
   const orgsToDelete: DeletableOrg[] = [];

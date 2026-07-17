@@ -1,7 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { and, desc, eq, isNotNull, lt } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
 import { getDataDb } from '../../db/data-db.js';
 import { projects, runs, testExecutions } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
@@ -47,15 +46,14 @@ export function registerGetFailedTests(app: OpenAPIHono<AppEnv>): void {
     const { projectId } = c.req.valid('param');
     const { ciRunId, attempt } = c.req.valid('query');
     const key = c.get('secretKey');
+    const dataDb = await getDataDb(key.orgId);
 
-    const project = await db.query.projects.findFirst({ where: eq(projects.id, projectId) });
+    const project = await dataDb.query.projects.findFirst({ where: eq(projects.id, projectId) });
     // Unknown project, or one this key isn't scoped to → same 404 (anti-enumeration),
     // matching createRun.
     if (!project || !keyAllowsProject(key, project)) {
       return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     }
-
-    const dataDb = await getDataDb(key.orgId);
 
     // The prior attempt: the highest-numbered finalized run for this ciRunId that is
     // below the current attempt (or simply the latest finalized one when no attempt
