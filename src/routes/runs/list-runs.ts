@@ -1,7 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { and, desc, eq, gt, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import type { Db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
 import type { Run, TestExecution } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
@@ -65,6 +66,9 @@ export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
     const project = await findProjectForAccessor(c, projectId);
     if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
+    // Run data lives in the project's org data DB (control today).
+    const dataDb = await getDataDb(project.orgId);
+
     // Fold the (single | array) status into an OR over its concrete members; 'all' (or
     // an array containing it) means no status filter at all.
     const conditions: SQL[] = [eq(runs.projectId, projectId)];
@@ -87,7 +91,7 @@ export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
     const repId = sql<string>`(array_agg(${runs.id} order by ${runs.ciRunAttempt} desc nulls last, ${runs.startedAt} desc))[1]`;
     const attemptCountExpr = sql<number>`count(*)::int`;
 
-    const totalRes = await db
+    const totalRes = await dataDb
       .select({ total: sql<number>`count(distinct coalesce(${runs.ciRunId}, ${runs.id}::text))::int` })
       .from(runs)
       .where(where);
@@ -95,7 +99,7 @@ export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
     // One row per group: its representative (latest attempt) + how many attempts.
-    const groupRows = await db
+    const groupRows = await dataDb
       .select({ gid, repId, attemptCount: attemptCountExpr })
       .from(runs)
       .where(where)
@@ -105,13 +109,14 @@ export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
       .offset((page - 1) * pageSize);
 
     const reps = groupRows.length
-      ? await db.query.runs.findMany({ where: inArray(runs.id, groupRows.map((g) => g.repId)) })
+      ? await dataDb.query.runs.findMany({ where: inArray(runs.id, groupRows.map((g) => g.repId)) })
       : [];
     const repById = new Map(reps.map((r) => [r.id, r]));
 
     // Only multi-attempt groups (a re-run happened) need the cross-attempt rollup;
     // bounded to the current page, and gid === ciRunId for any multi-attempt group.
     const rollupByCiRunId = await computeRollups(
+      dataDb,
       projectId,
       groupRows.filter((g) => g.attemptCount > 1).map((g) => g.gid),
     );
@@ -144,17 +149,18 @@ export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
 
 /** Rolled-up status + counts per ciRunId, for the multi-attempt groups on the current page. */
 async function computeRollups(
+  dataDb: Db,
   projectId: string,
   ciRunIds: string[],
 ): Promise<Map<string, RunGroupRollup>> {
   const out = new Map<string, RunGroupRollup>();
   if (ciRunIds.length === 0) return out;
 
-  const siblings = await db.query.runs.findMany({
+  const siblings = await dataDb.query.runs.findMany({
     where: and(eq(runs.projectId, projectId), inArray(runs.ciRunId, ciRunIds)),
   });
   const execs = siblings.length
-    ? await db.query.testExecutions.findMany({
+    ? await dataDb.query.testExecutions.findMany({
         where: inArray(testExecutions.runId, siblings.map((r) => r.id)),
       })
     : [];

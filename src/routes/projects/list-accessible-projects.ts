@@ -1,9 +1,9 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
 import { projects } from '../../db/schema/index.js';
 import type { Project, SecretKey } from '../../db/schema/index.js';
+import { getDataDb } from '../../db/data-db.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
 import { listUserOrgs } from '../../services/org.js';
@@ -57,12 +57,15 @@ function serializeAccessible(p: Project): z.infer<typeof AccessibleProject> {
 
 /** Projects a secret key can read: its whole org, or just its one project. */
 async function projectsForKey(key: SecretKey): Promise<Project[]> {
+  const dataDb = await getDataDb(key.orgId);
   if (key.scope === 'project') {
     if (!key.projectId) return [];
-    const project = await db.query.projects.findFirst({ where: eq(projects.id, key.projectId) });
+    const project = await dataDb.query.projects.findFirst({
+      where: eq(projects.id, key.projectId),
+    });
     return project ? [project] : [];
   }
-  return db.query.projects.findMany({
+  return dataDb.query.projects.findMany({
     where: eq(projects.orgId, key.orgId),
     orderBy: [desc(projects.createdAt)],
   });
@@ -70,15 +73,22 @@ async function projectsForKey(key: SecretKey): Promise<Project[]> {
 
 /** Projects a session user can read: every project in every org they belong to. */
 async function projectsForUser(userId: string): Promise<Project[]> {
+  // Membership resolution stays on the control DB; each org's projects then come
+  // from that org's data DB (which may be its own tenant DB under BYOC).
   const orgs = await listUserOrgs(userId);
   if (orgs.length === 0) return [];
-  return db.query.projects.findMany({
-    where: inArray(
-      projects.orgId,
-      orgs.map((o) => o.org.id),
-    ),
-    orderBy: [desc(projects.createdAt)],
-  });
+  const perOrg = await Promise.all(
+    orgs.map(async (o) => {
+      const dataDb = await getDataDb(o.org.id);
+      return dataDb.query.projects.findMany({
+        where: eq(projects.orgId, o.org.id),
+        orderBy: [desc(projects.createdAt)],
+      });
+    }),
+  );
+  // Merge the per-org lists back into one newest-first list across all orgs,
+  // preserving the single cross-org query's ordering.
+  return perOrg.flat().sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 }
 
 export function registerListAccessibleProjects(app: OpenAPIHono<AppEnv>): void {

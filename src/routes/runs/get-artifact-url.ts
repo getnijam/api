@@ -1,12 +1,12 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb, resolveOrgForAttachment } from '../../db/data-db.js';
 import { testAttachments } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
 import { accessorAllowsProject } from '../../services/read-access.js';
-import { presignGet } from '../../services/storage.js';
+import { getArtifactStore } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 import { ArtifactUrlResponse } from './schemas.js';
 
@@ -31,7 +31,12 @@ export function registerGetArtifactUrl(app: OpenAPIHono<AppEnv>): void {
   app.openapi(getArtifactUrlRoute, async (c) => {
     const { attachmentId } = c.req.valid('param');
 
-    const attachment = await db.query.testAttachments.findFirst({
+    // Flat artifact route: resolve the owning org (control) before opening the data DB.
+    const orgId = await resolveOrgForAttachment(attachmentId);
+    if (!orgId) return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
+    const dataDb = await getDataDb(orgId);
+
+    const attachment = await dataDb.query.testAttachments.findFirst({
       where: eq(testAttachments.id, attachmentId),
       with: { execution: { with: { run: { with: { project: true } } } } },
     });
@@ -41,7 +46,8 @@ export function registerGetArtifactUrl(app: OpenAPIHono<AppEnv>): void {
       return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
     }
 
-    const url = await presignGet(attachment.objectKey, {
+    const store = await getArtifactStore(attachment.execution.run.project.orgId);
+    const url = await store.presignGet(attachment.objectKey, {
       contentType: attachment.contentType,
       expiresIn: SIGNED_URL_TTL,
     });

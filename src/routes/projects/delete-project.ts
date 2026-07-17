@@ -3,11 +3,12 @@ import * as Sentry from '@sentry/node';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { projects, runs, testExecutions, testAttachments } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { getMembership } from '../../services/org.js';
-import { deleteObjects } from '../../services/storage.js';
+import { getArtifactStore } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 
 const OkResponse = z.object({ ok: z.literal(true) }).openapi('ProjectDeletedResponse');
@@ -39,10 +40,11 @@ export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
     if (!member) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     // Only admins can delete a project.
     if (member.role !== 'admin') return c.json(apiError('FORBIDDEN'), 403);
+    const dataDb = await getDataDb(project.orgId);
 
-    // Every R2 artifact (trace/screenshot/video) for the project, joined
+    // Every stored artifact (trace/screenshot/video) for the project, joined
     // attachment → execution → run. Spec sources live inline in the DB.
-    const assets = await db
+    const assets = await dataDb
       .select({ objectKey: testAttachments.objectKey })
       .from(testAttachments)
       .innerJoin(testExecutions, eq(testExecutions.id, testAttachments.executionId))
@@ -51,8 +53,9 @@ export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
 
     // Purge R2 first and abort if it fails, so we never delete the DB rows while
     // their objects linger orphaned in storage. May take a while for big projects.
+    const store = await getArtifactStore(project.orgId);
     try {
-      await deleteObjects(assets.map((a) => a.objectKey));
+      await store.deleteObjects(assets.map((a) => a.objectKey));
     } catch (err) {
       console.error('[nijam] project R2 cleanup failed:', err);
       Sentry.captureException(err);
@@ -60,7 +63,7 @@ export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
     }
 
     // Runs → executions → attachments → spec_sources cascade via their FKs.
-    await db.delete(projects).where(eq(projects.id, id));
+    await dataDb.delete(projects).where(eq(projects.id, id));
     c.get('log').info({ event: 'project.deleted', projectId: id, userId: c.get('user').id }, 'project deleted');
     return c.json({ ok: true as const }, 200);
   });

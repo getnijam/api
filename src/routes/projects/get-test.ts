@@ -1,8 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
 import { runs, testExecutions, specSources } from '../../db/schema/index.js';
+import { getDataDb } from '../../db/data-db.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
 import { findProjectForAccessor } from '../../services/read-access.js';
@@ -33,7 +33,8 @@ export function registerGetProjectTest(app: OpenAPIHono<AppEnv>): void {
     const project = await findProjectForAccessor(c, projectId);
     if (!project) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
-    const recentRuns = await db.query.runs.findMany({
+    const dataDb = await getDataDb(project.orgId);
+    const recentRuns = await dataDb.query.runs.findMany({
       where: and(eq(runs.projectId, projectId), isNotNull(runs.finishedAt)),
       orderBy: [desc(runs.startedAt)], // newest first
       limit: RUN_WINDOW,
@@ -50,7 +51,7 @@ export function registerGetProjectTest(app: OpenAPIHono<AppEnv>): void {
     const runIds = recentRuns.map((r) => r.id);
 
     const execs = runIds.length
-      ? await db.query.testExecutions.findMany({
+      ? await dataDb.query.testExecutions.findMany({
           where: and(inArray(testExecutions.runId, runIds), eq(testExecutions.testId, testId)),
         })
       : [];
@@ -61,7 +62,7 @@ export function registerGetProjectTest(app: OpenAPIHono<AppEnv>): void {
     // Source = the latest version we have: the most recent window run that uploaded
     // this file (recentRuns is newest-first, so the first match wins). Pin the
     // highlighted line to that run's version of the test.
-    const srcRows = await db.query.specSources.findMany({
+    const srcRows = await dataDb.query.specSources.findMany({
       where: and(inArray(specSources.runId, runIds), eq(specSources.file, detail.test.file)),
       columns: { runId: true },
     });

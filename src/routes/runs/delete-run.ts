@@ -2,12 +2,12 @@ import { createRoute, z } from '@hono/zod-openapi';
 import * as Sentry from '@sentry/node';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb, resolveOrgForRun } from '../../db/data-db.js';
 import { runs, testExecutions, testAttachments } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { getMembership } from '../../services/org.js';
-import { deleteObjects } from '../../services/storage.js';
+import { getArtifactStore } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 
 const OkResponse = z.object({ ok: z.literal(true) }).openapi('RunDeletedResponse');
@@ -32,7 +32,11 @@ const deleteRunRoute = createRoute({
 export function registerDeleteRun(app: OpenAPIHono<AppEnv>): void {
   app.openapi(deleteRunRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const run = await db.query.runs.findFirst({ where: eq(runs.id, id), with: { project: true } });
+    const orgId = await resolveOrgForRun(id);
+    if (!orgId) return c.json(apiError('RUN_NOT_FOUND'), 404);
+    const dataDb = await getDataDb(orgId);
+
+    const run = await dataDb.query.runs.findFirst({ where: eq(runs.id, id), with: { project: true } });
     // Missing OR not-a-member of the project's org → 404 (anti-enumeration).
     if (!run) return c.json(apiError('RUN_NOT_FOUND'), 404);
     const member = await getMembership(c.get('user').id, run.project.orgId);
@@ -40,16 +44,17 @@ export function registerDeleteRun(app: OpenAPIHono<AppEnv>): void {
     // Only admins can delete a run.
     if (member.role !== 'admin') return c.json(apiError('FORBIDDEN'), 403);
 
-    // Every R2 artifact (trace/screenshot/video) belonging to this run's executions.
-    const assets = await db
+    // Every stored artifact (trace/screenshot/video) belonging to this run's executions.
+    const assets = await dataDb
       .select({ objectKey: testAttachments.objectKey })
       .from(testAttachments)
       .innerJoin(testExecutions, eq(testExecutions.id, testAttachments.executionId))
       .where(eq(testExecutions.runId, id));
 
-    // Purge R2 first; abort if it fails so we never orphan stored objects.
+    // Purge stored artifacts first; abort if it fails so we never orphan objects.
+    const store = await getArtifactStore(run.project.orgId);
     try {
-      await deleteObjects(assets.map((a) => a.objectKey));
+      await store.deleteObjects(assets.map((a) => a.objectKey));
     } catch (err) {
       console.error('[nijam] run R2 cleanup failed:', err);
       Sentry.captureException(err);
@@ -57,7 +62,7 @@ export function registerDeleteRun(app: OpenAPIHono<AppEnv>): void {
     }
 
     // executions → attachments, plus spec_sources, cascade via their FKs.
-    await db.delete(runs).where(eq(runs.id, id));
+    await dataDb.delete(runs).where(eq(runs.id, id));
     c.get('log').info({ event: 'run.deleted', runId: id, userId: c.get('user').id }, 'run deleted');
     return c.json({ ok: true as const }, 200);
   });

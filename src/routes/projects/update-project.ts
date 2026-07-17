@@ -1,8 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { desc, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
 import { projects, runs } from '../../db/schema/index.js';
+import { getDataDb } from '../../db/data-db.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { findProjectForMember } from '../../services/org.js';
@@ -41,7 +41,8 @@ export function registerUpdateProject(app: OpenAPIHono<AppEnv>): void {
     const existing = await findProjectForMember(id, c.get('user').id);
     if (!existing) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
 
-    const [project] = await db
+    const dataDb = await getDataDb(existing.orgId);
+    const [project] = await dataDb
       .update(projects)
       .set({
         name: body.name.trim(),
@@ -53,7 +54,7 @@ export function registerUpdateProject(app: OpenAPIHono<AppEnv>): void {
       .where(eq(projects.id, id))
       .returning();
 
-    const runRows = await db
+    const runRows = await dataDb
       .select()
       .from(runs)
       .where(eq(runs.projectId, id))

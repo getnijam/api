@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
@@ -33,7 +33,8 @@ export function registerPlanRun(app: OpenAPIHono<AppEnv>): void {
     const { plannedTotal, plannedFiles } = c.req.valid('json');
     const key = c.get('secretKey');
 
-    const run = await db.query.runs.findFirst({
+    const dataDb = await getDataDb(key.orgId);
+    const run = await dataDb.query.runs.findFirst({
       where: eq(runs.id, runId),
       with: { project: true },
     });
@@ -46,7 +47,7 @@ export function registerPlanRun(app: OpenAPIHono<AppEnv>): void {
     // clubbed run's true total is the sum and its file list is the union. One /plan
     // call per shard (reporters never retry), so summing doesn't double-count.
     const files = new Set([...(run.plannedFiles ?? []), ...plannedFiles]);
-    await db
+    await dataDb
       .update(runs)
       .set({
         updatedAt: new Date(),

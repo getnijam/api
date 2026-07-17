@@ -1,9 +1,9 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { desc, eq, inArray } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
 import { projects, runs } from '../../db/schema/index.js';
 import type { Run } from '../../db/schema/index.js';
+import { getDataDb } from '../../db/data-db.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { assertOrgMember } from '../../services/org.js';
@@ -30,7 +30,8 @@ export function registerListProjects(app: OpenAPIHono<AppEnv>): void {
     const { orgId } = c.req.valid('param');
     await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
 
-    const projectRows = await db.query.projects.findMany({
+    const dataDb = await getDataDb(orgId);
+    const projectRows = await dataDb.query.projects.findMany({
       where: eq(projects.orgId, orgId),
       orderBy: [desc(projects.createdAt)],
     });
@@ -38,7 +39,7 @@ export function registerListProjects(app: OpenAPIHono<AppEnv>): void {
 
     // One pass over the org's runs (newest-first), grouped per project for the
     // card rollup. Fine at solo scale; swap to a windowed query if it grows.
-    const runRows = await db
+    const runRows = await dataDb
       .select()
       .from(runs)
       .where(inArray(runs.projectId, projectRows.map((p) => p.id)))

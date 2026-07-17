@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { asc, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb, resolveOrgForRun } from '../../db/data-db.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
@@ -28,7 +28,13 @@ const getRunTimelineRoute = createRoute({
 export function registerGetRunTimeline(app: OpenAPIHono<AppEnv>): void {
   app.openapi(getRunTimelineRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const run = await db.query.runs.findFirst({
+    // Flat run route: resolve the owning org (control) before touching run data.
+    // Missing → 404 (anti-enumeration).
+    const orgId = await resolveOrgForRun(id);
+    if (!orgId) return c.json(apiError('RUN_NOT_FOUND'), 404);
+    const dataDb = await getDataDb(orgId);
+
+    const run = await dataDb.query.runs.findFirst({
       where: eq(runs.id, id),
       with: { project: true },
     });
@@ -38,7 +44,7 @@ export function registerGetRunTimeline(app: OpenAPIHono<AppEnv>): void {
       return c.json(apiError('RUN_NOT_FOUND'), 404);
     }
 
-    const executions = await db.query.testExecutions.findMany({
+    const executions = await dataDb.query.testExecutions.findMany({
       where: eq(testExecutions.runId, id),
       orderBy: [asc(testExecutions.startedAt)],
     });

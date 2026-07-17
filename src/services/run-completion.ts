@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '../db/client.js';
+import { getDataDb } from '../db/data-db.js';
 import { runs, testExecutions } from '../db/schema/index.js';
 import type { Run, Project } from '../db/schema/index.js';
 import { buildRunDetail } from './run-detail.js';
@@ -19,12 +19,14 @@ export async function completeRunFromExecutions(
   run: Run & { project: Project },
   finishedAt: Date,
 ): Promise<{ completed: boolean }> {
-  const executions = await db.query.testExecutions.findMany({
+  // Run + executions live in the org's data DB (the tenant DB under BYOC).
+  const dataDb = await getDataDb(run.project.orgId);
+  const executions = await dataDb.query.testExecutions.findMany({
     where: eq(testExecutions.runId, run.id),
   });
   const { summary } = buildRunDetail(executions, run);
 
-  const claimed = await db
+  const claimed = await dataDb
     .update(runs)
     .set({
       status: summary.failed > 0 ? 'failed' : 'passed',

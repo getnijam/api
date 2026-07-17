@@ -1,14 +1,15 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { and, asc, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb, resolveOrgForRun } from '../../db/data-db.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
 import type { TestAttachment, TestExecution } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
 import { accessorAllowsProject } from '../../services/read-access.js';
 import { testStatus } from '../../services/run-detail.js';
-import { presignGet } from '../../services/storage.js';
+import { getArtifactStore } from '../../services/storage.js';
+import type { ObjectStore } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 import { RunFileTestsResponse, type ArtifactSummary } from './schemas.js';
 
@@ -30,14 +31,17 @@ const getRunFileTestsRoute = createRoute({
   },
 });
 
-async function presignArtifact(a: TestAttachment): Promise<z.infer<typeof ArtifactSummary>> {
+async function presignArtifact(
+  store: ObjectStore,
+  a: TestAttachment,
+): Promise<z.infer<typeof ArtifactSummary>> {
   // Screenshots/videos render inline, so presign them upfront. A trace is opened
   // in the external viewer on click, so its URL is minted on demand (15 min) and
   // never prefetched, url stays null here.
   const url =
     a.kind === 'trace'
       ? null
-      : await presignGet(a.objectKey, { contentType: a.contentType });
+      : await store.presignGet(a.objectKey, { contentType: a.contentType });
   return {
     id: a.id,
     kind: a.kind as z.infer<typeof ArtifactSummary>['kind'],
@@ -53,13 +57,18 @@ export function registerGetRunFileTests(app: OpenAPIHono<AppEnv>): void {
     const { runId } = c.req.valid('param');
     const { file } = c.req.valid('query');
 
-    const run = await db.query.runs.findFirst({ where: eq(runs.id, runId), with: { project: true } });
+    const orgId = await resolveOrgForRun(runId);
+    if (!orgId) return c.json(apiError('RUN_NOT_FOUND'), 404);
+    const dataDb = await getDataDb(orgId);
+
+    const run = await dataDb.query.runs.findFirst({ where: eq(runs.id, runId), with: { project: true } });
     if (!run) return c.json(apiError('RUN_NOT_FOUND'), 404);
     if (!(await accessorAllowsProject(c, run.project))) {
       return c.json(apiError('RUN_NOT_FOUND'), 404);
     }
+    const store = await getArtifactStore(run.project.orgId);
 
-    const execs = await db.query.testExecutions.findMany({
+    const execs = await dataDb.query.testExecutions.findMany({
       where: and(eq(testExecutions.runId, runId), eq(testExecutions.file, file)),
       orderBy: [asc(testExecutions.startedAt)],
       with: { attachments: true },
@@ -86,7 +95,7 @@ export function registerGetRunFileTests(app: OpenAPIHono<AppEnv>): void {
             errorMessage: a.errorMessage,
             shardIndex: a.shardIndex,
             startedAt: a.startedAt.toISOString(),
-            artifacts: await Promise.all(a.attachments.map(presignArtifact)),
+            artifacts: await Promise.all(a.attachments.map((att) => presignArtifact(store, att))),
           })),
         );
         return {

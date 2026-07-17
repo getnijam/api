@@ -2,6 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { projects, projectSlackSettings } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
@@ -47,7 +48,8 @@ export function registerUpdateProjectSlack(app: OpenAPIHono<AppEnv>): void {
     // Dedupe (preserve order), the allow-list is a set; empty = every branch.
     const branches = [...new Set(body.branches ?? [])];
 
-    await db
+    const dataDb = await getDataDb(project.orgId);
+    await dataDb
       .insert(projectSlackSettings)
       .values({ projectId, enabled: body.enabled, channelId, channelName, branches })
       .onConflictDoUpdate({

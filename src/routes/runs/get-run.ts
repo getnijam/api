@@ -1,7 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import type { Db } from '../../db/client.js';
+import { getDataDb, resolveOrgForRun } from '../../db/data-db.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
 import type { Run, TestExecution } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
@@ -30,7 +31,13 @@ const getRunRoute = createRoute({
 export function registerGetRun(app: OpenAPIHono<AppEnv>): void {
   app.openapi(getRunRoute, async (c) => {
     const { id } = c.req.valid('param');
-    const run = await db.query.runs.findFirst({
+    // Flat run route: resolve the owning org (control) before touching run data,
+    // so we open the right tenant DB under BYOC. Missing → 404 (anti-enumeration).
+    const orgId = await resolveOrgForRun(id);
+    if (!orgId) return c.json(apiError('RUN_NOT_FOUND'), 404);
+    const dataDb = await getDataDb(orgId);
+
+    const run = await dataDb.query.runs.findFirst({
       where: eq(runs.id, id),
       with: { project: true },
     });
@@ -40,7 +47,7 @@ export function registerGetRun(app: OpenAPIHono<AppEnv>): void {
       return c.json(apiError('RUN_NOT_FOUND'), 404);
     }
 
-    const executions = await db.query.testExecutions.findMany({
+    const executions = await dataDb.query.testExecutions.findMany({
       where: eq(testExecutions.runId, id),
       orderBy: [asc(testExecutions.startedAt)],
     });
@@ -49,7 +56,7 @@ export function registerGetRun(app: OpenAPIHono<AppEnv>): void {
 
     // Clubbing: if this run is one attempt of a CI run that was re-run, attach the
     // sibling attempts + the cross-attempt rolled-up outcome.
-    const group = await buildGroup(run);
+    const group = await buildGroup(dataDb, run);
     const extra = group
       ? { attemptCount: group.attempts.length, rolledUpStatus: group.status }
       : undefined;
@@ -61,15 +68,15 @@ export function registerGetRun(app: OpenAPIHono<AppEnv>): void {
 type GroupBlock = z.infer<typeof RunDetailResponse>['group'];
 
 /** Build the clubbed-attempts block, or null when this run stands alone. */
-async function buildGroup(run: Run): Promise<GroupBlock> {
+async function buildGroup(dataDb: Db, run: Run): Promise<GroupBlock> {
   if (!run.ciRunId) return null;
 
-  const siblings = await db.query.runs.findMany({
+  const siblings = await dataDb.query.runs.findMany({
     where: and(eq(runs.projectId, run.projectId), eq(runs.ciRunId, run.ciRunId)),
   });
   if (siblings.length <= 1) return null; // no re-run, nothing to club
 
-  const execs = await db.query.testExecutions.findMany({
+  const execs = await dataDb.query.testExecutions.findMany({
     where: inArray(testExecutions.runId, siblings.map((r) => r.id)),
   });
   const execsByRun = new Map<string, TestExecution[]>();

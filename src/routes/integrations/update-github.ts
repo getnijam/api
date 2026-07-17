@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb } from '../../db/data-db.js';
 import { githubInstallations } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
@@ -43,7 +43,8 @@ export function registerUpdateOrgGithub(app: OpenAPIHono<AppEnv>): void {
     if (body.postChecks !== undefined) set.postChecks = body.postChecks;
     if (body.postComments !== undefined) set.postComments = body.postComments;
 
-    const [updated] = await db
+    const dataDb = await getDataDb(orgId);
+    const [updated] = await dataDb
       .update(githubInstallations)
       .set(set)
       .where(eq(githubInstallations.orgId, orgId))

@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
+import { getDataDb, resolveOrgForRun } from '../../db/data-db.js';
 import { runs, specSources } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
@@ -32,12 +32,18 @@ export function registerGetRunSource(app: OpenAPIHono<AppEnv>): void {
     const { runId } = c.req.valid('param');
     const { file } = c.req.valid('query');
 
-    const run = await db.query.runs.findFirst({ where: eq(runs.id, runId), with: { project: true } });
+    // Flat run route: resolve the owning org (control) before touching run data.
+    // Missing → 404 (anti-enumeration).
+    const orgId = await resolveOrgForRun(runId);
+    if (!orgId) return c.json(apiError('RUN_NOT_FOUND'), 404);
+    const dataDb = await getDataDb(orgId);
+
+    const run = await dataDb.query.runs.findFirst({ where: eq(runs.id, runId), with: { project: true } });
     if (!run) return c.json(apiError('RUN_NOT_FOUND'), 404);
     const member = await getMembership(c.get('user').id, run.project.orgId);
     if (!member) return c.json(apiError('RUN_NOT_FOUND'), 404);
 
-    const source = await db.query.specSources.findFirst({
+    const source = await dataDb.query.specSources.findFirst({
       where: and(eq(specSources.runId, runId), eq(specSources.file, file)),
     });
     if (!source) return c.json(apiError('SOURCE_NOT_FOUND'), 404);
