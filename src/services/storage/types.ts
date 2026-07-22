@@ -30,4 +30,12 @@ export interface ObjectStore {
 
   /** Delete many objects; throws if any deletion fails (callers treat cleanup as blocking). */
   deleteObjects(keys: string[]): Promise<void>;
+
+  /**
+   * Allow the given browser origins to fetch objects cross-origin (GET/HEAD). The Playwright
+   * trace viewer reads trace bytes via `fetch()`, which is CORS-enforced, so a BYOC bucket
+   * needs this policy for traces to open. Requires bucket-admin credentials (a level above the
+   * object read/write used at runtime); callers treat it as best-effort.
+   */
+  configureCors(origins: string[]): Promise<void>;
 }

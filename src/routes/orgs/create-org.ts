@@ -24,12 +24,16 @@ const createOrgRoute = createRoute({
 export function registerCreateOrg(app: OpenAPIHono<AppEnv>): void {
   app.openapi(createOrgRoute, async (c) => {
     const body = c.req.valid('json');
-    const org = await createOrg(c.get('user').id, {
-      name: body.name.trim(),
-      description: blankToNull(body.description),
-      website: blankToNull(body.website),
-      contactEmail: blankToNull(body.contactEmail),
-    });
+    const org = await createOrg(
+      c.get('user').id,
+      {
+        name: body.name.trim(),
+        description: blankToNull(body.description),
+        website: blankToNull(body.website),
+        contactEmail: blankToNull(body.contactEmail),
+      },
+      c.get('user').email,
+    );
     // The creator is seeded as admin (services/org.ts).
     c.get('log').info({ event: 'org.created', orgId: org.id, userId: c.get('user').id }, 'organization created');
     return c.json(serializeOrg(org, 'admin'), 201);

@@ -21,6 +21,8 @@ export const OrgResponse = z
     description: z.string().nullable(),
     website: z.string().nullable(),
     contactEmail: z.string().nullable(),
+    /** Pro billing contact for this org's Polar customer. Admin-only (null for members). */
+    billingEmail: z.string().nullable(),
     /** The caller's role in this org, drives admin-only UI. */
     role: z.enum(['admin', 'member']),
     hasLogo: z.boolean(),
@@ -46,6 +48,16 @@ export const UpdateOrgBody = z
   })
   .openapi('UpdateOrgBody');
 
+/** Set the org's Pro billing contact. Blank clears it (checkout then defaults to the admin's email). */
+export const UpdateBillingEmailBody = z
+  .object({ billingEmail: z.string().max(320) })
+  .openapi('UpdateBillingEmailBody');
+
+/** The org's saved Pro billing contact after an update (null once cleared). */
+export const BillingEmailResponse = z
+  .object({ billingEmail: z.string().nullable() })
+  .openapi('BillingEmailResponse');
+
 export function serializeOrg(org: Org, role: 'admin' | 'member'): z.infer<typeof OrgResponse> {
   return {
     id: org.id,
@@ -53,6 +65,8 @@ export function serializeOrg(org: Org, role: 'admin' | 'member'): z.infer<typeof
     description: org.description,
     website: org.website,
     contactEmail: org.contactEmail,
+    // Billing is admin-gated, so members never see the billing contact.
+    billingEmail: role === 'admin' ? org.billingEmail : null,
     role,
     hasLogo: org.logoObjectKey !== null,
     logoUpdatedAt: org.logoUpdatedAt ? org.logoUpdatedAt.toISOString() : null,
@@ -82,13 +96,17 @@ export function blankToNull(v: string | undefined): string | null {
 export const BillingResponse = z
   .object({
     plan: z.string(), // 'free' | 'pro'
+    /** Pro org with bring-your-own-cloud active: not metered, pays the flat base. */
+    byoc: z.boolean(),
     status: z.string().nullable(), // Polar subscription status, or null on Free
-    retentionDays: z.number().int(),
+    /** Pro billing contact for this org's Polar customer. Admin-only (null for members). */
+    billingEmail: z.string().nullable(),
+    retentionDays: z.number().int().nullable(),
     /** `credits` is the billable unit (1 credit = 1 Playwright test = 100 pytest/Vitest
      *  tests); `tests` is the raw count, shown as secondary info. */
     usage: z.object({ credits: z.number(), tests: z.number().int(), seats: z.number().int() }),
-    /** `seats: null` means unlimited (Pro). */
-    limits: z.object({ credits: z.number().int(), seats: z.number().int().nullable() }),
+    /** `null` means unlimited (`seats` on Pro; `credits` on BYOC). */
+    limits: z.object({ credits: z.number().int().nullable(), seats: z.number().int().nullable() }),
     /** Estimated charge for the current period, in cents (0 on Free). Null for non-admins. */
     estimateCents: z.number().int().nullable(),
     /** When the current usage window rolls over (next anniversary of the org's creation day). */

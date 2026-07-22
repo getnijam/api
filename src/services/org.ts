@@ -145,7 +145,11 @@ export async function countOrgsCreatedBy(userId: string): Promise<number> {
  * with 403 once the account has created `MAX_ORGS_PER_USER` orgs (anti-abuse;
  * always enforced, independent of `BILLING_ENFORCED`).
  */
-export async function createOrg(userId: string, input: CreateOrgInput): Promise<Org> {
+export async function createOrg(
+  userId: string,
+  input: CreateOrgInput,
+  creatorEmail: string,
+): Promise<Org> {
   const created = await countOrgsCreatedBy(userId);
   if (created >= MAX_ORGS_PER_USER) throw new HttpError(403, 'ORG_LIMIT_REACHED');
 
@@ -157,6 +161,9 @@ export async function createOrg(userId: string, input: CreateOrgInput): Promise<
         description: input.description ?? null,
         website: input.website ?? null,
         contactEmail: input.contactEmail ?? null,
+        // Default the Pro billing contact to the creator; an admin can change it, and
+        // checkout sub-addresses it if another org already uses the same address.
+        billingEmail: creatorEmail,
         createdByUserId: userId,
       })
       .returning();

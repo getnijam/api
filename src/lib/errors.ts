@@ -127,6 +127,17 @@ export const ErrorCodes = {
   SEAT_LIMIT_REACHED: 'SEAT_LIMIT_REACHED',
   ORG_LIMIT_REACHED: 'ORG_LIMIT_REACHED',
   BILLING_NOT_CONFIGURED: 'BILLING_NOT_CONFIGURED',
+  BILLING_EMAIL_TAKEN: 'BILLING_EMAIL_TAKEN',
+
+  // BYOC (bring your own cloud), admin config
+  BYOC_REQUIRES_PRO: 'BYOC_REQUIRES_PRO',
+  BYOC_ORG_NOT_EMPTY: 'BYOC_ORG_NOT_EMPTY',
+  BYOC_INVALID_CONFIG: 'BYOC_INVALID_CONFIG',
+  BYOC_BUNDLE_REQUIRED: 'BYOC_BUNDLE_REQUIRED',
+  BYOC_HOST_NOT_ALLOWED: 'BYOC_HOST_NOT_ALLOWED',
+  BYOC_DB_CONNECTION_FAILED: 'BYOC_DB_CONNECTION_FAILED',
+  BYOC_STORAGE_CONNECTION_FAILED: 'BYOC_STORAGE_CONNECTION_FAILED',
+  BYOC_NOT_CONFIGURED: 'BYOC_NOT_CONFIGURED',
 
   // Generic
   RATE_LIMITED: 'RATE_LIMITED',
@@ -237,6 +248,22 @@ export const ErrorMessages: Record<ErrorCode, string> = {
     'The Free plan is limited to 3 members. Upgrade to Pro for unlimited members.',
   ORG_LIMIT_REACHED: 'You can create up to 2 organizations per account.',
   BILLING_NOT_CONFIGURED: 'Billing is not available right now. Please try again later.',
+  BILLING_EMAIL_TAKEN:
+    'This billing email is already used by another organization. Set a different billing email in this organization\'s billing settings, then try upgrading again.',
+  BYOC_REQUIRES_PRO:
+    'Bring your own cloud is a Pro feature. Upgrade your organization to Pro to enable it.',
+  BYOC_ORG_NOT_EMPTY:
+    'Bring your own cloud can only be enabled on an organization with no projects yet. Set it up before creating projects, or contact us to migrate existing data.',
+  BYOC_INVALID_CONFIG: 'The bring-your-own-cloud configuration is incomplete or invalid.',
+  BYOC_BUNDLE_REQUIRED:
+    'Bring your own cloud requires both a database and storage. Configure them together, or use the managed cloud.',
+  BYOC_HOST_NOT_ALLOWED:
+    'That host is not allowed. Your database and storage must be reachable at a public address, not a private, loopback, or link-local one.',
+  BYOC_DB_CONNECTION_FAILED:
+    'Could not connect to the provided database. Check the connection string and that the database is reachable with create-table privileges.',
+  BYOC_STORAGE_CONNECTION_FAILED:
+    'Could not access the provided storage bucket. Check the bucket name, region, and credentials.',
+  BYOC_NOT_CONFIGURED: 'This organization has no bring-your-own-cloud configuration.',
   RATE_LIMITED: 'Too many attempts. Please try again in a few minutes.',
   NOT_FOUND: 'The requested resource was not found.',
   INTERNAL_ERROR: 'Something went wrong on our end. Please try again.',

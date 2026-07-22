@@ -9,6 +9,24 @@ import { dirname, join } from 'node:path';
 // it works from both `tsx` (dev) and `dist` (prod).
 const migrationsFolder = join(dirname(fileURLToPath(import.meta.url)), 'migrations');
 
+// The latest tenant migration tag, stored on org_byoc_configs.db_schema_version after a
+// successful migrate. BUMP this whenever a new tenant migration is generated.
+export const TENANT_SCHEMA_VERSION = '0000_init_tenant';
+
+/**
+ * Test connectivity to a customer's Postgres (connect + trivial query), without touching
+ * their schema. Used by the BYOC connection test and before enabling BYO-DB. Throws on
+ * failure (unreachable host, bad credentials, etc.); always closes the throwaway pool.
+ */
+export async function testTenantConnection(dsn: string): Promise<void> {
+  const pool = new Pool({ connectionString: dsn });
+  try {
+    await pool.query('select 1');
+  } finally {
+    await pool.end();
+  }
+}
+
 /**
  * Apply the BYOC tenant schema to a customer's own Postgres. Idempotent: drizzle's
  * migrator tracks applied migrations in `__drizzle_migrations` and only runs the
