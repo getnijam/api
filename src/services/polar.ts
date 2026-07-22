@@ -28,9 +28,9 @@ function webUrl(): string {
 }
 
 /**
- * Hosted checkout URL to upgrade an org to Pro. We key the Polar customer by our
- * `orgId` (`externalCustomerId`), so Polar creates/links exactly one customer per
- * org with no pre-provisioning, and webhooks come back tagged with it.
+ * Hosted checkout URL to upgrade an org to Pro. We key the Polar customer by our `orgId`
+ * (`externalCustomerId`), so Polar creates/links exactly one customer per org with no
+ * pre-provisioning, and webhooks come back tagged with it.
  */
 export async function createCheckoutUrl(orgId: string, customerEmail?: string): Promise<string> {
   const productId = process.env.POLAR_PRODUCT_ID;
@@ -43,6 +43,20 @@ export async function createCheckoutUrl(orgId: string, customerEmail?: string): 
     metadata: { orgId },
   });
   return checkout.url;
+}
+
+/**
+ * True when a Polar checkout failed because the email is already taken by another customer
+ * in our Polar organization (Polar enforces one customer per email). The checkout route
+ * retries such a failure with a sub-addressed email. Kept resilient to SDK error-class
+ * churn: matches the 422 status plus an email mention in the body, not a specific class.
+ */
+export function isDuplicateEmailError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const status = (err as { statusCode?: number }).statusCode;
+  const body = (err as { body?: unknown }).body;
+  const text = typeof body === 'string' ? body : '';
+  return status === 422 && /email/i.test(text) && /(exist|already|unique|taken)/i.test(text);
 }
 
 /** Hosted customer-portal URL (manage card, invoices, cancel). Pro orgs only. */

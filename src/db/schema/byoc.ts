@@ -22,6 +22,8 @@ export const orgByocConfigs = pgTable('org_byoc_configs', {
   // --- Bring-your-own database (Postgres) ---
   dbEnabled: boolean('db_enabled').notNull().default(false),
   dbDsnEncrypted: text('db_dsn_encrypted'),
+  // Redacted DSN (password stripped) for display in the connected-state UI; never the secret.
+  dbDsnSummary: text('db_dsn_summary'),
   // Last tenant migration applied to their DB; drives idempotent re-migration.
   dbSchemaVersion: text('db_schema_version'),
   dbStatus: text('db_status').$type<'pending' | 'active' | 'error'>(),

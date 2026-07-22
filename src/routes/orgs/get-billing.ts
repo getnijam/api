@@ -4,7 +4,8 @@ import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { getOrgForMemberWithRole } from '../../services/org.js';
 import { checkTestCap, seatUsage, billingEnforced } from '../../services/billing.js';
-import { planLimits, proChargeCents } from '../../lib/plans.js';
+import { isByocActive } from '../../services/byoc.js';
+import { planLimits, proChargeCents, PRO_BASE_CENTS } from '../../lib/plans.js';
 import type { AppEnv } from '../../lib/types.js';
 import { BillingResponse } from './schemas.js';
 
@@ -30,21 +31,36 @@ export function registerGetOrgBilling(app: OpenAPIHono<AppEnv>): void {
     const limits = planLimits(org.plan);
     const cap = await checkTestCap(orgId);
     const seats = await seatUsage(orgId);
+    // A Pro org with BYOC active is not metered: it keeps its data in its own cloud and
+    // pays the flat Pro base. Surface that so the UI drops the metered credit indicator.
+    const byoc = org.plan === 'pro' && (await isByocActive(orgId));
+
+    // Amounts are admin-only (members see usage but never the charge). Pro is metered; a
+    // BYOC (Pro) org pays the flat base; Free is $0.
+    let estimateCents: number | null = null;
+    if (role === 'admin') {
+      if (byoc) estimateCents = PRO_BASE_CENTS;
+      else if (org.plan === 'pro') estimateCents = proChargeCents(cap.used);
+      else estimateCents = 0;
+    }
 
     return c.json(
       {
         plan: org.plan,
+        byoc,
         status: org.billingStatus,
-        retentionDays: limits.retentionDays,
+        // Admin-only: the billing contact drives the settings field; members never see it.
+        billingEmail: role === 'admin' ? org.billingEmail : null,
+        retentionDays: Number.isFinite(limits.retentionDays) ? limits.retentionDays : null,
         usage: { credits: cap.used, tests: cap.tests, seats: seats.members },
         limits: {
-          credits: limits.creditsIncluded,
+          // BYOC waives metering, so it has no included-credit ceiling (null = unlimited).
+          credits: byoc ? null : limits.creditsIncluded,
           seats: Number.isFinite(limits.seats) ? limits.seats : null,
         },
-        // Amounts are admin-only, members see usage but never the charge.
-        estimateCents: role === 'admin' ? (org.plan === 'pro' ? proChargeCents(cap.used) : 0) : null,
+        estimateCents,
         resetsAt: cap.resetsAt.toISOString(),
-        over: cap.over,
+        over: byoc ? false : cap.over,
         enforced: billingEnforced(),
       },
       200,

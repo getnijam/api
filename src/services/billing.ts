@@ -1,4 +1,4 @@
-import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, count, eq, gt, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import {
   orgs,
@@ -221,4 +221,45 @@ export async function updateOrgBilling(
     .update(orgs)
     .set({ ...fields, updatedAt: new Date() })
     .where(eq(orgs.id, orgId));
+}
+
+/**
+ * Insert a `+nijam-<org>` sub-address before the `@` so a user who owns several orgs gets
+ * a DISTINCT Polar customer email per org (Polar requires one customer per email within
+ * its organization). Sub-addressing is RFC 5233, mail still reaches the same inbox on
+ * providers that support it (Gmail and most). Idempotent (never double-tags) and a no-op
+ * for anything that is not a plain `local@domain`.
+ */
+export function subAddressEmail(email: string, orgId: string): string {
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return email; // not a normal address, leave it for Polar to validate
+  const tag = `+nijam-${orgId.replace(/-/g, '').slice(0, 12)}`;
+  const local = email.slice(0, at);
+  if (local.endsWith(tag)) return email; // already tagged for this org
+  return `${local}${tag}@${email.slice(at + 1)}`;
+}
+
+/**
+ * The email to send as an org's Polar customer contact at checkout. Prefers the org's
+ * configured `billingEmail` (falling back to the acting user's email), then sub-addresses
+ * it ONLY if another org already holds a live Polar customer on that exact address
+ * (case-insensitive), so single-org users keep their clean email and only a real clash is
+ * worked around. The narrow race where a sibling org's customer id is not yet mirrored
+ * back is caught separately by the checkout route's duplicate-email retry.
+ */
+export async function resolveBillingEmail(
+  orgId: string,
+  configured: string | null,
+  fallback: string,
+): Promise<string> {
+  const base = configured?.trim() || fallback;
+  const clash = await db.query.orgs.findFirst({
+    columns: { id: true },
+    where: and(
+      ne(orgs.id, orgId),
+      isNotNull(orgs.polarCustomerId),
+      eq(sql`lower(${orgs.billingEmail})`, base.toLowerCase()),
+    ),
+  });
+  return clash ? subAddressEmail(base, orgId) : base;
 }

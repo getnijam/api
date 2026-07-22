@@ -1,5 +1,8 @@
 // Plan limits, the single source of truth for pricing enforcement. Tune here.
 // Model + rationale: plans/pricing_payments/PLAN.md.
+// There is one paid plan (Pro: $20/mo base + metered overage). Bring Your Own Cloud is a
+// CAPABILITY of Pro, not a separate plan: when a Pro org enables BYOC (its own DB/storage),
+// metering is waived so it pays the flat base (see services/byoc.ts isByocActive).
 export type Plan = 'free' | 'pro';
 
 export interface PlanLimits {
@@ -19,7 +22,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
   pro: { creditsIncluded: 10_000, seats: Number.POSITIVE_INFINITY, retentionDays: 90 },
 };
 
-/** Pro base subscription: $20/mo (fixed price), in cents. */
+/** Pro base subscription: $20/mo (fixed price), in cents. Also the flat price a BYOC org pays. */
 export const PRO_BASE_CENTS = 2000;
 
 /**

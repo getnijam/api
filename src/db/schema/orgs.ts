@@ -33,6 +33,13 @@ export const orgs = pgTable('orgs', {
   // invoice, not the org's creation anniversary). Null on Free / once revoked.
   billingCycleStart: timestamp('billing_cycle_start'),
   billingCycleEnd: timestamp('billing_cycle_end'),
+  // The billing contact for this org's Polar customer: receives invoices/receipts and
+  // prefills checkout. Defaults to the creator's email; an admin can change it. MUST be
+  // distinct per org for a user who owns several orgs, Polar enforces one customer per
+  // email within its organization, so `createBillingCheckout` auto-sub-addresses a
+  // colliding address (`services/billing.ts` resolveBillingEmail). Nullable: legacy orgs
+  // predate it (checkout then falls back to the acting admin's email).
+  billingEmail: text('billing_email'),
   // Who created this org, used for the per-user org-creation cap (anti-abuse;
   // perms stay flat otherwise). Nullable: legacy orgs predate it, and the FK
   // nulls out if the creator's user is deleted (the org itself persists).

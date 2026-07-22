@@ -20,8 +20,10 @@ import { registerAcceptInvitation } from './accept-invitation.js';
 import { registerGetOrgBilling } from './get-billing.js';
 import { registerCreateBillingCheckout } from './billing-checkout.js';
 import { registerCreateBillingPortal } from './billing-portal.js';
+import { registerUpdateBillingEmail } from './update-billing-email.js';
 import { registerSsoSettingsRoutes } from './sso.js';
 import { registerOrgDomainRoutes } from './domains.js';
+import { registerByocRoutes } from './byoc.js';
 
 export function registerOrgRoutes(app: OpenAPIHono<AppEnv>): void {
   registerListOrgs(app);
@@ -44,6 +46,8 @@ export function registerOrgRoutes(app: OpenAPIHono<AppEnv>): void {
   registerGetOrgBilling(app);
   registerCreateBillingCheckout(app);
   registerCreateBillingPortal(app);
+  registerUpdateBillingEmail(app);
   registerSsoSettingsRoutes(app);
   registerOrgDomainRoutes(app);
+  registerByocRoutes(app);
 }

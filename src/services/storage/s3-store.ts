@@ -3,6 +3,7 @@ import {
   GetObjectCommand,
   DeleteObjectCommand,
   DeleteObjectsCommand,
+  PutBucketCorsCommand,
 } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -105,6 +106,31 @@ export function createS3Store(config: S3StoreConfig): ObjectStore {
           );
         }
       }
+    },
+
+    async configureCors(origins: string[]) {
+      await s3.send(
+        new PutBucketCorsCommand({
+          Bucket: bucket,
+          CORSConfiguration: {
+            CORSRules: [
+              {
+                AllowedOrigins: origins,
+                AllowedMethods: ['GET', 'HEAD'],
+                AllowedHeaders: ['*'],
+                ExposeHeaders: [
+                  'Content-Length',
+                  'Content-Range',
+                  'Content-Type',
+                  'Accept-Ranges',
+                  'ETag',
+                ],
+                MaxAgeSeconds: 3600,
+              },
+            ],
+          },
+        }),
+      );
     },
   };
 }
