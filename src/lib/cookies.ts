@@ -8,7 +8,8 @@ export const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
 
 // Impersonation sessions are short-lived on purpose: a forgotten "signed in as a
 // customer" cookie should expire on its own, well before a normal session would.
-export const IMPERSONATION_TTL_SECONDS = 60 * 60; // 1 hour
+// Long enough to reproduce a bug, short enough that it is never left lying around.
+export const IMPERSONATION_TTL_SECONDS = 15 * 60; // 15 minutes
 
 /**
  * Set the session cookie.

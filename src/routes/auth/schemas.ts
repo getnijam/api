@@ -116,7 +116,20 @@ export const MeResponse = z
   .object({
     user: UserPublic,
     impersonation: z
-      .object({ actorId: z.string().uuid(), actorEmail: z.string().email() })
+      .object({
+        actorId: z.string().uuid(),
+        actorEmail: z.string().email(),
+        /**
+         * Seconds until this impersonation session expires, so the UI can run a live
+         * countdown and show the true remaining time after a reload.
+         *
+         * Deliberately a duration, not an absolute timestamp: `sessions.expires_at` is
+         * a `timestamp` **without** time zone, so serializing it as an instant is
+         * vulnerable to the process-TZ shift (dev IST vs prod UTC). A difference taken
+         * between two Dates in the same process cancels that out entirely.
+         */
+        expiresInSeconds: z.number().int().nonnegative(),
+      })
       .nullable(),
   })
   .openapi('MeResponse');
