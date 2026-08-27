@@ -25,7 +25,8 @@ const meRoute = createRoute({
 export function registerMe(app: OpenAPIHono<AppEnv>): void {
   app.openapi(meRoute, async (c) => {
     const user = c.get('user');
-    const actorId = c.get('session').impersonatedBy;
+    const session = c.get('session');
+    const actorId = session.impersonatedBy;
 
     // Not an impersonation session, the overwhelmingly common case: no extra query.
     if (!actorId) {
@@ -33,7 +34,22 @@ export function registerMe(app: OpenAPIHono<AppEnv>): void {
     }
 
     const actor = await db.query.users.findFirst({ where: eq(users.id, actorId) });
-    const impersonation = actor ? { actorId: actor.id, actorEmail: actor.email } : null;
-    return c.json({ user: publicUser(user), impersonation }, 200);
+    if (!actor) {
+      return c.json({ user: publicUser(user), impersonation: null }, 200);
+    }
+
+    // Clamped at 0: `requireAuth` has already rejected a session past its expiry, so a
+    // negative value here would only ever be clock jitter, never a real remaining time.
+    const expiresInSeconds = Math.max(
+      0,
+      Math.round((session.expiresAt.getTime() - Date.now()) / 1000),
+    );
+    return c.json(
+      {
+        user: publicUser(user),
+        impersonation: { actorId: actor.id, actorEmail: actor.email, expiresInSeconds },
+      },
+      200,
+    );
   });
 }
