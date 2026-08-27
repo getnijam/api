@@ -44,6 +44,14 @@ export const ErrorCodes = {
   SESSION_EXPIRED: 'SESSION_EXPIRED',
   FORBIDDEN: 'FORBIDDEN',
 
+  // Internal - impersonation
+  USER_NOT_FOUND: 'USER_NOT_FOUND',
+  IMPERSONATION_SELF: 'IMPERSONATION_SELF',
+  IMPERSONATION_TARGET_INTERNAL: 'IMPERSONATION_TARGET_INTERNAL',
+  ALREADY_IMPERSONATING: 'ALREADY_IMPERSONATING',
+  NOT_IMPERSONATING: 'NOT_IMPERSONATING',
+  IMPERSONATION_FORBIDDEN: 'IMPERSONATION_FORBIDDEN',
+
   // Orgs
   ORG_NOT_FOUND: 'ORG_NOT_FOUND',
   ORG_HAS_PROJECTS: 'ORG_HAS_PROJECTS',
@@ -176,6 +184,12 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   UNAUTHORIZED: 'Please sign in to continue.',
   SESSION_EXPIRED: 'Your session has expired. Please sign in again.',
   FORBIDDEN: "You don't have permission to do this. Ask an organization admin.",
+  USER_NOT_FOUND: 'We could not find that user.',
+  IMPERSONATION_SELF: "You're already signed in as that user.",
+  IMPERSONATION_TARGET_INTERNAL: 'You cannot impersonate another internal user.',
+  ALREADY_IMPERSONATING: 'Stop the current impersonation session first.',
+  NOT_IMPERSONATING: 'This session is not an impersonation session.',
+  IMPERSONATION_FORBIDDEN: 'This action is not available while impersonating a user.',
   ORG_NOT_FOUND: 'We could not find that organization.',
   ORG_HAS_PROJECTS:
     'Delete all projects in this organization before deleting the organization itself.',

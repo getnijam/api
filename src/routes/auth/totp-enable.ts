@@ -6,6 +6,7 @@ import { userTotpBackupCodes, userTotpSecrets, users } from '../../db/schema/ind
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { decryptSecret } from '../../lib/crypto.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { generateBackupCodes, verifyTotp } from '../../services/totp.js';
 import type { AppEnv } from '../../lib/types.js';
 import { BackupCodesResponse, TotpCodeBody } from './schemas.js';
@@ -16,7 +17,7 @@ const route = createRoute({
   operationId: 'enableMyTotp',
   tags: ['auth'],
   summary: 'Confirm a TOTP code to enable two-factor (returns backup codes)',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { body: { content: { 'application/json': { schema: TotpCodeBody } } } },
   responses: {
     200: { content: { 'application/json': { schema: BackupCodesResponse } }, description: 'Enabled' },

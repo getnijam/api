@@ -25,6 +25,7 @@ import { registerSecretKeyRoutes } from './routes/secret-keys/index.js';
 import { registerBillingRoutes } from './routes/billing/index.js';
 import { registerIntegrationRoutes } from './routes/integrations/index.js';
 import { registerStatusRoutes } from './routes/status/index.js';
+import { registerInternalRoutes } from './routes/internal/index.js';
 import { startStaleRunReaper } from './services/run-reaper.js';
 
 const app = new OpenAPIHono<AppEnv>({
@@ -72,6 +73,7 @@ registerRunRoutes(app);
 registerSecretKeyRoutes(app);
 registerBillingRoutes(app);
 registerIntegrationRoutes(app);
+registerInternalRoutes(app);
 
 // OpenAPI spec, drives the frontend Hey API codegen.
 app.doc('/openapi.json', {

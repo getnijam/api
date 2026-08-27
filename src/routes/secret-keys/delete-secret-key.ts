@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { secretKeys } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgMember } from '../../services/org.js';
 import type { AppEnv } from '../../lib/types.js';
 import { OkResponse } from './schemas.js';
@@ -15,7 +16,7 @@ const deleteSecretKeyRoute = createRoute({
   operationId: 'deleteSecretKey',
   tags: ['secret-keys'],
   summary: 'Revoke (delete) a secret key, read (MCP) keys can be revoked only by their creator',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { params: z.object({ orgId: z.string().uuid(), keyId: z.string().uuid() }) },
   responses: {
     200: { content: { 'application/json': { schema: OkResponse } }, description: 'Revoked' },

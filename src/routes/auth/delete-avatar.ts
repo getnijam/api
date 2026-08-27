@@ -7,6 +7,7 @@ import { users } from '../../db/schema/index.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { publicUser } from '../../lib/user.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { deleteObject } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 import { UserResponse } from './schemas.js';
@@ -17,7 +18,7 @@ const deleteAvatarRoute = createRoute({
   operationId: 'deleteMyAvatar',
   tags: ['auth'],
   summary: 'Remove your display picture',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   responses: {
     200: { content: { 'application/json': { schema: UserResponse } }, description: 'Removed' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },

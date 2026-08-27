@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { userTotpBackupCodes } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { generateBackupCodes } from '../../services/totp.js';
 import type { AppEnv } from '../../lib/types.js';
 import { reauthenticate } from './totp-disable.js';
@@ -16,7 +17,7 @@ const route = createRoute({
   operationId: 'regenerateMyBackupCodes',
   tags: ['auth'],
   summary: 'Regenerate two-factor backup codes (re-auth required)',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { body: { content: { 'application/json': { schema: TotpReauthBody } } } },
   responses: {
     200: { content: { 'application/json': { schema: BackupCodesResponse } }, description: 'OK' },

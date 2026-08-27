@@ -5,6 +5,7 @@ import { deleteCookie } from 'hono/cookie';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { SESSION_COOKIE } from '../../lib/cookies.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { deleteAccount } from '../../services/account-deletion.js';
 import type { AppEnv } from '../../lib/types.js';
 import { AuthOkResponse, DeleteMeBody } from './schemas.js';
@@ -15,7 +16,7 @@ const route = createRoute({
   operationId: 'deleteMe',
   tags: ['auth'],
   summary: 'Permanently delete the current user account',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { body: { content: { 'application/json': { schema: DeleteMeBody } } } },
   responses: {
     200: { content: { 'application/json': { schema: AuthOkResponse } }, description: 'Deleted' },

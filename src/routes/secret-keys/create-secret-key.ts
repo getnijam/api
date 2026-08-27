@@ -6,6 +6,7 @@ import { projects } from '../../db/schema/index.js';
 import type { Project } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgMember } from '../../services/org.js';
 import { mintSecretKey } from '../../services/secret-keys.js';
 import type { AppEnv } from '../../lib/types.js';
@@ -17,7 +18,7 @@ const createSecretKeyRoute = createRoute({
   operationId: 'createSecretKey',
   tags: ['secret-keys'],
   summary: 'Mint a secret key, ingest or read kind (returns the cleartext token once)',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: {
     params: z.object({ orgId: z.string().uuid() }),
     body: { content: { 'application/json': { schema: CreateSecretKeyBody } } },

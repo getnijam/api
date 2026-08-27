@@ -1,5 +1,6 @@
 import {
   pgTable,
+  boolean,
   text,
   timestamp,
   uuid,
@@ -31,6 +32,11 @@ export const users = pgTable('users', {
   // a cycle): a stale value after the org is deleted or membership is lost is handled
   // gracefully, the org layout's beforeLoad bounces non-members back to /orgs.
   lastOrgId: uuid('last_org_id'),
+  // Nijam staff flag: grants access to /v1/internal/* (impersonation). Orthogonal to
+  // `org_members.role`, which is per-org. There is deliberately NO API and no script
+  // that sets this, it is flipped by hand against the control DB, so the highest bar
+  // available (direct DB access) is the only way to hand out the power.
+  isInternal: boolean('is_internal').notNull().default(false),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
@@ -44,9 +50,49 @@ export const sessions = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     tokenHash: text('token_hash').notNull().unique(),
     expiresAt: timestamp('expires_at').notNull(),
+    // Set ONLY on an impersonation session: the internal user driving it. `userId`
+    // stays the impersonated (target) user, so `requireAuth` and every route behind it
+    // are unaffected, `c.var.user` is genuinely the target. This column is what "stop
+    // impersonating" returns to, and what `blockImpersonation` reads. Kept relation-less
+    // on purpose: a second `users` relation from `sessions` would make Drizzle's
+    // existing `sessions.user` relation ambiguous, and nothing traverses this one.
+    impersonatedBy: uuid('impersonated_by').references(() => users.id, {
+      onDelete: 'cascade',
+    }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => ({ tokenIdx: index().on(t.tokenHash) }),
+);
+
+// Append-only audit trail of impersonation. Deliberately outlives the session it
+// minted (structured logs rotate and are PII-scrubbed, this does not), and is never
+// deleted by the app. No `relations()`: both FKs point at `users`, which would make
+// the existing user relations ambiguous, and this table is only ever queried directly.
+export const impersonationEvents = pgTable(
+  'impersonation_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    actorUserId: uuid('actor_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    targetUserId: uuid('target_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    // The session this event minted. Nulled by the session's own delete, so a row with
+    // a session id and no `endedAt` is a session that is still live.
+    sessionId: uuid('session_id').references(() => sessions.id, {
+      onDelete: 'set null',
+    }),
+    reason: text('reason'),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    startedAt: timestamp('started_at').notNull().defaultNow(),
+    endedAt: timestamp('ended_at'),
+  },
+  (t) => ({
+    actorIdx: index().on(t.actorUserId),
+    targetIdx: index().on(t.targetUserId),
+  }),
 );
 
 export const emailVerificationTokens = pgTable('email_verification_tokens', {
@@ -212,6 +258,7 @@ export const passwordResetTokensRelations = relations(
 
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
+export type ImpersonationEvent = typeof impersonationEvents.$inferSelect;
 export type OAuthAccount = typeof oauthAccounts.$inferSelect;
 export type UserTotpSecret = typeof userTotpSecrets.$inferSelect;
 export type TwoFactorChallenge = typeof twoFactorChallenges.$inferSelect;

@@ -8,6 +8,7 @@ import { users } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { publicUser } from '../../lib/user.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { putObject, userAvatarKey } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
 import { UserResponse } from './schemas.js';
@@ -23,7 +24,7 @@ const uploadAvatarRoute = createRoute({
   operationId: 'uploadMyAvatar',
   tags: ['auth'],
   summary: 'Upload your display picture (PNG/JPEG/WebP, max 2 MB)',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: {
     body: {
       content: {

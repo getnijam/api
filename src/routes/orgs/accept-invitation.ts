@@ -2,6 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { acceptInvite } from '../../services/org-invite.js';
 import type { AppEnv } from '../../lib/types.js';
 import { AcceptInviteResponse } from './member-schemas.js';
@@ -12,7 +13,7 @@ const acceptInvitationRoute = createRoute({
   operationId: 'acceptInvitation',
   tags: ['orgs'],
   summary: 'Accept an invitation as the signed-in user',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { params: z.object({ token: z.string().min(1) }) },
   responses: {
     200: { content: { 'application/json': { schema: AcceptInviteResponse } }, description: 'Joined' },

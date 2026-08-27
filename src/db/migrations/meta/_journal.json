@@ -288,6 +288,13 @@
       "when": 1784716098174,
       "tag": "0040_byoc_dsn_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1787794815284,
+      "tag": "0041_impersonation",
+      "breakpoints": true
     }
   ]
 }

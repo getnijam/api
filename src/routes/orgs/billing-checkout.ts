@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { orgs } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgAdmin } from '../../services/org.js';
 import { resolveBillingEmail, subAddressEmail } from '../../services/billing.js';
 import { createCheckoutUrl, isDuplicateEmailError } from '../../services/polar.js';
@@ -17,7 +18,7 @@ const route = createRoute({
   operationId: 'createBillingCheckout',
   tags: ['orgs'],
   summary: 'Start a Pro checkout for an organization',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { params: z.object({ orgId: z.string().uuid() }) },
   responses: {
     200: { content: { 'application/json': { schema: BillingRedirectResponse } }, description: 'Hosted checkout URL' },

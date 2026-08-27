@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { orgs } from '../../db/schema/index.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgAdmin } from '../../services/org.js';
 import type { AppEnv } from '../../lib/types.js';
 import { UpdateBillingEmailBody, BillingEmailResponse, blankToNull } from './schemas.js';
@@ -15,7 +16,7 @@ const route = createRoute({
   operationId: 'updateBillingEmail',
   tags: ['orgs'],
   summary: "Set the organization's Pro billing contact email",
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: {
     params: z.object({ orgId: z.string().uuid() }),
     body: { content: { 'application/json': { schema: UpdateBillingEmailBody } } },

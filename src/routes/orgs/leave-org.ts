@@ -2,6 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { leaveOrg } from '../../services/org.js';
 import type { AppEnv } from '../../lib/types.js';
 import { OkResponse } from './member-schemas.js';
@@ -12,7 +13,7 @@ const leaveOrgRoute = createRoute({
   operationId: 'leaveOrg',
   tags: ['orgs'],
   summary: 'Leave an organization (remove your own membership)',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { params: z.object({ orgId: z.string().uuid() }) },
   responses: {
     200: { content: { 'application/json': { schema: OkResponse } }, description: 'Left' },

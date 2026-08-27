@@ -10,6 +10,7 @@ export type PublicUser = {
   hasPassword: boolean;
   twoFactorEnabled: boolean;
   lastOrgId: string | null;
+  isInternal: boolean;
   createdAt: string;
 };
 
@@ -30,6 +31,9 @@ export function publicUser(user: User): PublicUser {
     hasPassword: user.passwordHash !== null,
     twoFactorEnabled: user.totpEnabledAt !== null,
     lastOrgId: user.lastOrgId,
+    // Nijam staff flag. Safe to expose: it's the caller's own account, and the web app
+    // needs it to decide whether to render the impersonation control at all.
+    isInternal: user.isInternal,
     createdAt: user.createdAt.toISOString(),
   };
 }
