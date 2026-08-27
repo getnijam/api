@@ -36,6 +36,15 @@ export const forgotPasswordLimit = rateLimiter({
   handler: limited(),
 });
 
+// Impersonation start. Internal-only already, this is the backstop against a
+// compromised staff session walking the uuid space or scripting a bulk sweep.
+export const impersonateLimit = rateLimiter({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  limit: 20,
+  keyGenerator: (c) => `impersonate:${ipKey(c)}`,
+  handler: limited(),
+});
+
 // Slack "send test message", admin-only, but each call posts to Slack, so cap it.
 export const slackTestLimit = rateLimiter({
   windowMs: 60 * 1000, // 1 minute

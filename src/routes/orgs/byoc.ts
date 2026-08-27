@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { orgs } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgAdmin } from '../../services/org.js';
 import {
   getByocConfig,
@@ -74,7 +75,7 @@ export function registerByocRoutes(app: OpenAPIHono<AppEnv>): void {
       operationId: 'testOrgByoc',
       tags: ['orgs'],
       summary: 'Test the provided BYOC database and/or storage connection',
-      middleware: [requireAuth] as const,
+      middleware: [requireAuth, blockImpersonation] as const,
       request: {
         params: orgParam,
         body: { content: { 'application/json': { schema: ByocUpdateBody } } },
@@ -104,7 +105,7 @@ export function registerByocRoutes(app: OpenAPIHono<AppEnv>): void {
       operationId: 'updateOrgByoc',
       tags: ['orgs'],
       summary: 'Configure bring-your-own-cloud database and/or storage for the org',
-      middleware: [requireAuth] as const,
+      middleware: [requireAuth, blockImpersonation] as const,
       request: {
         params: orgParam,
         body: { content: { 'application/json': { schema: ByocUpdateBody } } },
@@ -130,7 +131,7 @@ export function registerByocRoutes(app: OpenAPIHono<AppEnv>): void {
       operationId: 'deleteOrgByoc',
       tags: ['orgs'],
       summary: 'Disable bring-your-own-cloud and revert the org to managed storage/DB',
-      middleware: [requireAuth] as const,
+      middleware: [requireAuth, blockImpersonation] as const,
       request: { params: orgParam },
       responses: { ...configResponses, 204: { description: 'Disabled' } },
     }),

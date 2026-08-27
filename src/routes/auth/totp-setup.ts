@@ -6,6 +6,7 @@ import { userTotpSecrets } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { encryptSecret } from '../../lib/crypto.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { generateSecret, otpauthUri } from '../../services/totp.js';
 import type { AppEnv } from '../../lib/types.js';
 import { TotpSetupResponse } from './schemas.js';
@@ -16,7 +17,7 @@ const route = createRoute({
   operationId: 'setupMyTotp',
   tags: ['auth'],
   summary: 'Begin TOTP two-factor setup (returns a QR URI + secret)',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   responses: {
     200: { content: { 'application/json': { schema: TotpSetupResponse } }, description: 'OK' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },

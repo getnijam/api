@@ -6,6 +6,7 @@ import { db } from '../../db/client.js';
 import { orgs } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgAdmin, countOrgProjects } from '../../services/org.js';
 import { deleteObject } from '../../services/storage.js';
 import type { AppEnv } from '../../lib/types.js';
@@ -17,7 +18,7 @@ const deleteOrgRoute = createRoute({
   operationId: 'deleteOrg',
   tags: ['orgs'],
   summary: 'Delete an organization (admin only; must have no projects)',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { params: z.object({ orgId: z.string().uuid() }) },
   responses: {
     200: { content: { 'application/json': { schema: OkResponse } }, description: 'Deleted' },

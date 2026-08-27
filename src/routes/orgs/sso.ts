@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { orgs } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgAdmin, assertOrgPro } from '../../services/org.js';
 import {
   getSsoSettings,
@@ -64,7 +65,7 @@ export function registerSsoSettingsRoutes(app: OpenAPIHono<AppEnv>): void {
       operationId: 'upsertOrgSso',
       tags: ['orgs'],
       summary: 'Create or update the org SSO connection',
-      middleware: [requireAuth] as const,
+      middleware: [requireAuth, blockImpersonation] as const,
       request: {
         params: orgParam,
         body: { content: { 'application/json': { schema: UpsertSsoConnectionBody } } },
@@ -89,7 +90,7 @@ export function registerSsoSettingsRoutes(app: OpenAPIHono<AppEnv>): void {
       operationId: 'deleteOrgSso',
       tags: ['orgs'],
       summary: 'Delete the org SSO connection',
-      middleware: [requireAuth] as const,
+      middleware: [requireAuth, blockImpersonation] as const,
       request: { params: orgParam },
       responses: { ...settingsResponses, 204: { description: 'Deleted' } },
     }),

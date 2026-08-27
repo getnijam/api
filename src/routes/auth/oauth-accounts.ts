@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { oauthAccounts } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import type { AppEnv } from '../../lib/types.js';
 import { OAuthAccountsResponse, AuthOkResponse } from './schemas.js';
 
@@ -27,7 +28,7 @@ const unlinkRoute = createRoute({
   operationId: 'unlinkMyOAuthAccount',
   tags: ['auth'],
   summary: 'Unlink a social login from the signed-in user',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { params: z.object({ provider: z.enum(['google', 'github']) }) },
   responses: {
     200: { content: { 'application/json': { schema: AuthOkResponse } }, description: 'OK' },

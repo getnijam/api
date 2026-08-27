@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { orgs } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgAdmin, assertOrgMember } from '../../services/org.js';
 import {
   listOrgDomains,
@@ -74,7 +75,7 @@ export function registerOrgDomainRoutes(app: OpenAPIHono<AppEnv>): void {
       operationId: 'addOrgDomain',
       tags: ['orgs'],
       summary: 'Add an email domain to verify for auto-join',
-      middleware: [requireAuth] as const,
+      middleware: [requireAuth, blockImpersonation] as const,
       request: {
         params: orgParam,
         body: { content: { 'application/json': { schema: AddOrgDomainBody } } },
@@ -99,7 +100,7 @@ export function registerOrgDomainRoutes(app: OpenAPIHono<AppEnv>): void {
       operationId: 'verifyOrgDomain',
       tags: ['orgs'],
       summary: 'Verify email domain ownership',
-      middleware: [requireAuth] as const,
+      middleware: [requireAuth, blockImpersonation] as const,
       request: { params: domainParam },
       responses: listResponses,
     }),
@@ -120,7 +121,7 @@ export function registerOrgDomainRoutes(app: OpenAPIHono<AppEnv>): void {
       operationId: 'updateOrgDomain',
       tags: ['orgs'],
       summary: 'Enable or disable auto-join for a domain',
-      middleware: [requireAuth] as const,
+      middleware: [requireAuth, blockImpersonation] as const,
       request: {
         params: domainParam,
         body: { content: { 'application/json': { schema: UpdateOrgDomainBody } } },
@@ -146,7 +147,7 @@ export function registerOrgDomainRoutes(app: OpenAPIHono<AppEnv>): void {
       operationId: 'removeOrgDomain',
       tags: ['orgs'],
       summary: 'Remove an email domain',
-      middleware: [requireAuth] as const,
+      middleware: [requireAuth, blockImpersonation] as const,
       request: { params: domainParam },
       responses: listResponses,
     }),

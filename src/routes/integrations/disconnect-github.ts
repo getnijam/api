@@ -5,6 +5,7 @@ import { getDataDb } from '../../db/data-db.js';
 import { githubInstallations } from '../../db/schema/index.js';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgAdmin } from '../../services/org.js';
 import { clearInstallationOwner } from '../../services/github-config.js';
 import type { AppEnv } from '../../lib/types.js';
@@ -16,7 +17,7 @@ const route = createRoute({
   operationId: 'disconnectOrgGithub',
   tags: ['integrations'],
   summary: 'Disconnect GitHub (removes the connection; uninstall the app in GitHub to fully revoke)',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { params: z.object({ orgId: z.string().uuid() }) },
   responses: {
     200: { content: { 'application/json': { schema: GitHubOkResponse } }, description: 'OK' },

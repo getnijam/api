@@ -6,6 +6,7 @@ import { db } from '../../db/client.js';
 import { userTotpBackupCodes, userTotpSecrets, users } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { verifyActiveSecondFactor } from '../../services/two-factor.js';
 import type { AppEnv } from '../../lib/types.js';
 import { AuthOkResponse, TotpReauthBody } from './schemas.js';
@@ -16,7 +17,7 @@ const route = createRoute({
   operationId: 'disableMyTotp',
   tags: ['auth'],
   summary: 'Disable two-factor authentication (re-auth required)',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { body: { content: { 'application/json': { schema: TotpReauthBody } } } },
   responses: {
     200: { content: { 'application/json': { schema: AuthOkResponse } }, description: 'Disabled' },

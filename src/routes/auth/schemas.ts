@@ -14,6 +14,8 @@ export const UserPublic = z
     twoFactorEnabled: z.boolean(),
     /** The org the user most recently opened, drives the post-login landing redirect. */
     lastOrgId: z.string().uuid().nullable(),
+    /** Nijam staff. Grants access to the internal tooling (impersonation). */
+    isInternal: z.boolean(),
     createdAt: z.string().datetime(),
   })
   .openapi('UserPublic');
@@ -102,6 +104,22 @@ export const AuthOkResponse = z
 export const UserResponse = z
   .object({ user: UserPublic })
   .openapi('UserResponse');
+
+/**
+ * `/v1/auth/me` only. `impersonation` describes the SESSION rather than the user, so it
+ * sits beside `user` instead of on `UserPublic` (which login and the profile mutations
+ * also return). Non-null means an internal user is currently signed in as `user`; the
+ * actor's email is what the web app's warning bar shows, so the operator can see whose
+ * account they will land back in.
+ */
+export const MeResponse = z
+  .object({
+    user: UserPublic,
+    impersonation: z
+      .object({ actorId: z.string().uuid(), actorEmail: z.string().email() })
+      .nullable(),
+  })
+  .openapi('MeResponse');
 export const SignupResponse = z
   .object({ user: UserMinimal })
   .openapi('SignupResponse');

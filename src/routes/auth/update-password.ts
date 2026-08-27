@@ -6,6 +6,7 @@ import { db } from '../../db/client.js';
 import { sessions, users } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import type { AppEnv } from '../../lib/types.js';
 import { UpdatePasswordBody, AuthOkResponse } from './schemas.js';
 
@@ -15,7 +16,7 @@ const route = createRoute({
   operationId: 'updateMyPassword',
   tags: ['auth'],
   summary: 'Set or change the account password',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { body: { content: { 'application/json': { schema: UpdatePasswordBody } } } },
   responses: {
     200: { content: { 'application/json': { schema: AuthOkResponse } }, description: 'OK' },

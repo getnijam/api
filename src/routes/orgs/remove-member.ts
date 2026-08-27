@@ -2,6 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
+import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgAdmin } from '../../services/org.js';
 import { removeMember } from '../../services/org-invite.js';
 import type { AppEnv } from '../../lib/types.js';
@@ -13,7 +14,7 @@ const removeMemberRoute = createRoute({
   operationId: 'removeOrgMember',
   tags: ['orgs'],
   summary: 'Remove a member from an organization',
-  middleware: [requireAuth] as const,
+  middleware: [requireAuth, blockImpersonation] as const,
   request: { params: z.object({ orgId: z.string().uuid(), userId: z.string().uuid() }) },
   responses: {
     200: { content: { 'application/json': { schema: OkResponse } }, description: 'Removed' },
