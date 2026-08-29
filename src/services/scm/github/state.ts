@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { HttpError } from '../lib/errors.js';
+import { HttpError } from '../../../lib/errors.js';
 
 /**
  * HMAC-signed, time-boxed `state` for the GitHub App install redirect, CSRF

@@ -6,7 +6,7 @@ import { projects, runs } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
 import { keyAllowsProject } from '../../services/secret-keys.js';
-import { dispatchRunStarted } from '../../services/github-dispatch.js';
+import { dispatchRunStarted } from '../../services/scm/dispatch.js';
 import type { AppEnv } from '../../lib/types.js';
 import { CreateRunBody, RunCreatedResponse } from './schemas.js';
 

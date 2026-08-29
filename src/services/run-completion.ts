@@ -4,7 +4,7 @@ import { runs, testExecutions } from '../db/schema/index.js';
 import type { Run, Project } from '../db/schema/index.js';
 import { buildRunDetail } from './run-detail.js';
 import { dispatchRunNotification } from './slack-dispatch.js';
-import { dispatchRunFinalized } from './github-dispatch.js';
+import { dispatchRunFinalized } from './scm/dispatch.js';
 
 /**
  * Finalize a run from its streamed executions. Derives run stats (reusing the same

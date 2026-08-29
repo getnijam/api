@@ -7,7 +7,7 @@ import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { blockImpersonation } from '../../middleware/block-impersonation.js';
 import { assertOrgAdmin } from '../../services/org.js';
-import { clearInstallationOwner } from '../../services/github-config.js';
+import { clearInstallationOwner } from '../../services/scm/github/config.js';
 import type { AppEnv } from '../../lib/types.js';
 import { GitHubOkResponse } from './schemas.js';
 

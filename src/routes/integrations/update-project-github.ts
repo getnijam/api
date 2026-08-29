@@ -6,7 +6,7 @@ import { projectGithubSettings } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { getMembership } from '../../services/org.js';
-import { getProjectGithubSetting, getOrgInstallation } from '../../services/github-config.js';
+import { getProjectGithubSetting, getOrgInstallation } from '../../services/scm/github/config.js';
 import type { AppEnv } from '../../lib/types.js';
 import {
   UpdateProjectGitHubBody,

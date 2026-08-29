@@ -6,8 +6,8 @@ import { githubInstallations } from '../../db/schema/index.js';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { assertOrgAdmin } from '../../services/org.js';
-import { getOrgInstallation } from '../../services/github-config.js';
-import { githubConfigured } from '../../services/github-app.js';
+import { getOrgInstallation } from '../../services/scm/github/config.js';
+import { githubConfigured } from '../../services/scm/github/app.js';
 import type { AppEnv } from '../../lib/types.js';
 import { UpdateGitHubBody, GitHubStatusResponse, serializeGitHubStatus } from './schemas.js';
 

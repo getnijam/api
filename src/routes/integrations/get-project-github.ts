@@ -3,7 +3,7 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { findProjectForMember } from '../../services/org.js';
-import { getProjectGithubSetting, getOrgInstallation } from '../../services/github-config.js';
+import { getProjectGithubSetting, getOrgInstallation } from '../../services/scm/github/config.js';
 import type { AppEnv } from '../../lib/types.js';
 import { ProjectGitHubResponse, serializeProjectGitHub } from './schemas.js';
 

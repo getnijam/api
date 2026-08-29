@@ -3,9 +3,9 @@ import * as Sentry from '@sentry/node';
 import { getDataDb } from '../../db/data-db.js';
 import { githubInstallations } from '../../db/schema/index.js';
 import { assertOrgAdmin } from '../../services/org.js';
-import { fetchInstallation } from '../../services/github-app.js';
-import { getInstallationByGithubId, recordInstallationOwner } from '../../services/github-config.js';
-import { verifyState } from '../../services/github-state.js';
+import { fetchInstallation } from '../../services/scm/github/app.js';
+import { getInstallationByGithubId, recordInstallationOwner } from '../../services/scm/github/config.js';
+import { verifyState } from '../../services/scm/github/state.js';
 import type { AppEnv } from '../../lib/types.js';
 import { webUrl } from './schemas.js';
 
