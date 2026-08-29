@@ -3,9 +3,9 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { ApiErrorSchema, HttpError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { assertOrgAdmin } from '../../services/org.js';
-import { getOrgInstallation } from '../../services/github-config.js';
-import { getInstallationOctokit } from '../../services/github-app.js';
-import { listInstallationRepos } from '../../services/github-api.js';
+import { getOrgInstallation } from '../../services/scm/github/config.js';
+import { getInstallationOctokit } from '../../services/scm/github/app.js';
+import { listInstallationRepos } from '../../services/scm/github/api.js';
 import type { AppEnv } from '../../lib/types.js';
 import { GitHubReposResponse } from './schemas.js';
 

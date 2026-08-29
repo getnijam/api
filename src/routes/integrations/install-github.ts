@@ -3,8 +3,8 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { assertOrgAdmin } from '../../services/org.js';
-import { buildInstallUrl } from '../../services/github-app.js';
-import { signState } from '../../services/github-state.js';
+import { buildInstallUrl } from '../../services/scm/github/app.js';
+import { signState } from '../../services/scm/github/state.js';
 import type { AppEnv } from '../../lib/types.js';
 import { GitHubInstallUrlResponse } from './schemas.js';
 

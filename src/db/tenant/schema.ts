@@ -72,6 +72,7 @@ export const runs = pgTable(
 
     githubCheckRunId: text('github_check_run_id'),
     githubCommentId: text('github_comment_id'),
+    gitlabNoteId: text('gitlab_note_id'),
 
     startedAt: timestamp('started_at').notNull(),
     finishedAt: timestamp('finished_at'),
@@ -222,6 +223,43 @@ export const githubInstallations = pgTable(
 
 export const projectGithubSettings = pgTable(
   'project_github_settings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .unique()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    enabled: boolean('enabled').notNull().default(true),
+    branches: text('branches').array().notNull().default([]),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => ({ projectIdx: index().on(t.projectId) }),
+);
+
+export const gitlabConnections = pgTable(
+  'gitlab_connections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull().unique(), // control-plane ref, plain uuid here
+    gitlabUserId: text('gitlab_user_id').notNull(),
+    gitlabUsername: text('gitlab_username').notNull(),
+    accessTokenEncrypted: text('access_token_encrypted').notNull(),
+    refreshTokenEncrypted: text('refresh_token_encrypted').notNull(),
+    authedByUserId: uuid('authed_by_user_id'), // control-plane user ref, plain uuid, no FK
+    postStatuses: boolean('post_statuses').notNull().default(true),
+    postComments: boolean('post_comments').notNull().default(true),
+    status: text('status').$type<'connected' | 'error'>().notNull().default('connected'),
+    lastError: text('last_error'),
+    connectedAt: timestamp('connected_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => ({ orgIdx: index().on(t.orgId) }),
+);
+
+export const projectGitlabSettings = pgTable(
+  'project_gitlab_settings',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     projectId: uuid('project_id')

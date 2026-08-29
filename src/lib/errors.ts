@@ -130,6 +130,14 @@ export const ErrorCodes = {
   GITHUB_INSTALL_FAILED: 'GITHUB_INSTALL_FAILED',
   GITHUB_API_ERROR: 'GITHUB_API_ERROR',
 
+  // Integrations, GitLab
+  GITLAB_NOT_CONFIGURED: 'GITLAB_NOT_CONFIGURED',
+  GITLAB_NOT_CONNECTED: 'GITLAB_NOT_CONNECTED',
+  GITLAB_STATE_INVALID: 'GITLAB_STATE_INVALID',
+  GITLAB_AUTH_FAILED: 'GITLAB_AUTH_FAILED',
+  GITLAB_REAUTH_REQUIRED: 'GITLAB_REAUTH_REQUIRED',
+  GITLAB_API_ERROR: 'GITLAB_API_ERROR',
+
   // Billing / plan limits
   USAGE_LIMIT_REACHED: 'USAGE_LIMIT_REACHED',
   SEAT_LIMIT_REACHED: 'SEAT_LIMIT_REACHED',
@@ -256,6 +264,13 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   GITHUB_STATE_INVALID: 'This GitHub connection link is invalid or has expired. Please try again.',
   GITHUB_INSTALL_FAILED: "We couldn't finish connecting GitHub. Please try again.",
   GITHUB_API_ERROR: 'GitHub returned an error. Please try again.',
+
+  GITLAB_NOT_CONFIGURED: 'GitLab is not available right now. Please try again later.',
+  GITLAB_NOT_CONNECTED: 'Connect GitLab for this organization first.',
+  GITLAB_STATE_INVALID: 'This GitLab connection link is invalid or has expired. Please try again.',
+  GITLAB_AUTH_FAILED: "We couldn't finish connecting GitLab. Please try again.",
+  GITLAB_REAUTH_REQUIRED: 'The GitLab connection has expired. Reconnect GitLab to keep posting.',
+  GITLAB_API_ERROR: 'GitLab returned an error. Please try again.',
   USAGE_LIMIT_REACHED:
     "You've reached the Free plan's monthly test limit. Upgrade to Pro to keep reporting.",
   SEAT_LIMIT_REACHED:

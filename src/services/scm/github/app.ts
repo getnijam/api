@@ -1,5 +1,5 @@
 import { App, type Octokit } from 'octokit';
-import { HttpError } from '../lib/errors.js';
+import { HttpError } from '../../../lib/errors.js';
 
 /**
  * GitHub App config + auth via the official Octokit SDK. The `App` signs the app

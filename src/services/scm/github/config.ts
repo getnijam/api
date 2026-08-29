@@ -1,16 +1,16 @@
 import { eq } from 'drizzle-orm';
-import { db } from '../db/client.js';
-import { getDataDb, resolveOrgForProject } from '../db/data-db.js';
+import { db } from '../../../db/client.js';
+import { getDataDb, resolveOrgForProject } from '../../../db/data-db.js';
 import {
   githubInstallations,
   githubInstallationOwners,
   projectGithubSettings,
-} from '../db/schema/index.js';
+} from '../../../db/schema/index.js';
 import type {
   GithubInstallation,
   GithubInstallationOwner,
   ProjectGithubSetting,
-} from '../db/schema/index.js';
+} from '../../../db/schema/index.js';
 
 // GitHub installation + per-project settings are testing-operations data (they live
 // in the org's data DB, the tenant DB under BYOC). Org-anchored helpers resolve that
