@@ -1,5 +1,6 @@
 import type { Run } from '../../db/schema/index.js';
 import { githubDriver } from './github/driver.js';
+import { gitlabDriver } from './gitlab/driver.js';
 import type { ScmConnection, ScmDriver, ScmProvider } from './types.js';
 
 /**
@@ -14,7 +15,7 @@ import type { ScmConnection, ScmDriver, ScmProvider } from './types.js';
  *  3. Both connected and the CI provider unknown → nobody posts. Guessing would
  *     mean a guaranteed 404 for one of them.
  */
-const DRIVERS: ScmDriver[] = [githubDriver];
+const DRIVERS: ScmDriver[] = [githubDriver, gitlabDriver];
 
 export interface PickedDriver {
   driver: ScmDriver;

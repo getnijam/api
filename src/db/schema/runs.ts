@@ -68,6 +68,11 @@ export const runs = pgTable(
     githubCheckRunId: text('github_check_run_id'),
     githubCommentId: text('github_comment_id'),
 
+    // GitLab MR integration. The sticky merge-request note we update each run. There
+    // is no status twin of githubCheckRunId: GitLab commit statuses are keyed by
+    // (sha, name), so finalize re-POSTs the same name instead of updating an id.
+    gitlabNoteId: text('gitlab_note_id'),
+
     // Lifecycle (timestamps come from the reporter payload, so no defaults)
     startedAt: timestamp('started_at').notNull(),
     finishedAt: timestamp('finished_at'),

@@ -17,8 +17,16 @@ import { registerDisconnectOrgGithub } from './disconnect-github.js';
 import { registerListOrgGithubRepos } from './list-github-repos.js';
 import { registerGetProjectGithub } from './get-project-github.js';
 import { registerUpdateProjectGithub } from './update-project-github.js';
+import { registerGetOrgGitlab } from './get-gitlab.js';
+import { registerInstallOrgGitlab } from './install-gitlab.js';
+import { registerGitlabCallback } from './callback-gitlab.js';
+import { registerUpdateOrgGitlab } from './update-gitlab.js';
+import { registerDisconnectOrgGitlab } from './disconnect-gitlab.js';
+import { registerListOrgGitlabProjects } from './list-gitlab-projects.js';
+import { registerGetProjectGitlab } from './get-project-gitlab.js';
+import { registerUpdateProjectGitlab } from './update-project-gitlab.js';
 
-/** Register every integrations route (Slack + GitHub). All session-authed except the OAuth/setup callbacks. */
+/** Register every integrations route (Slack + GitHub + GitLab). All session-authed except the OAuth/setup callbacks. */
 export function registerIntegrationRoutes(app: OpenAPIHono<AppEnv>): void {
   // Slack
   registerGetOrgSlack(app);
@@ -40,4 +48,14 @@ export function registerIntegrationRoutes(app: OpenAPIHono<AppEnv>): void {
   registerListOrgGithubRepos(app);
   registerGetProjectGithub(app);
   registerUpdateProjectGithub(app);
+
+  // GitLab
+  registerGetOrgGitlab(app);
+  registerInstallOrgGitlab(app);
+  registerGitlabCallback(app); // public browser redirect target (OAuth callback)
+  registerUpdateOrgGitlab(app);
+  registerDisconnectOrgGitlab(app);
+  registerListOrgGitlabProjects(app);
+  registerGetProjectGitlab(app);
+  registerUpdateProjectGitlab(app);
 }
