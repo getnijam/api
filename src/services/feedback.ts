@@ -5,6 +5,7 @@ import { db } from '../db/client.js';
 import { feedback, orgs } from '../db/schema/index.js';
 import type { Feedback, FeedbackContext, FeedbackKind } from '../db/schema/index.js';
 import type { User } from '../db/schema/index.js';
+import { SUPPORT_EMAIL } from '../lib/constants.js';
 import { putObject, presignGet } from './storage.js';
 import { sendFeedbackNotificationEmail } from './email.js';
 import { log } from '../lib/logger.js';
@@ -16,11 +17,6 @@ const SCREENSHOT_URL_TTL_SECONDS = 7 * 24 * 60 * 60;
 // Bound every outbound notification so a hung Slack can never stall the submit that
 // triggered it. Mirrors SLACK_TIMEOUT_MS in services/slack.ts.
 const NOTIFY_TIMEOUT_MS = 8000;
-
-// Where feedback email goes when FEEDBACK_NOTIFY_EMAIL is unset. Defaulted in code
-// rather than left to configuration (as EMAIL_FROM is) so the channel works in every
-// environment without a deploy setting; nijam.dev receives mail via Zoho.
-const NOTIFY_EMAIL_FALLBACK = 'support@nijam.dev';
 
 const KIND_LEAD: Record<FeedbackKind, string> = {
   bug: 'Bug report',
@@ -184,11 +180,12 @@ async function emailFounder(
   orgName: string | null,
   screenshotUrl: string | null,
 ): Promise<void> {
-  // Unset falls back to the support inbox. Set explicitly to an empty string to turn
-  // the email off, which is what you want locally, where every test submission would
-  // otherwise mail support.
+  // Unset falls back to SUPPORT_EMAIL, defaulted in code rather than left to
+  // configuration (as EMAIL_FROM is) so the channel works in every environment with no
+  // deploy setting. Set it explicitly to an empty string to turn the email off, which
+  // is what you want locally, where every test submission would otherwise mail support.
   const configured = process.env.FEEDBACK_NOTIFY_EMAIL;
-  const to = configured === undefined ? NOTIFY_EMAIL_FALLBACK : configured.trim();
+  const to = configured === undefined ? SUPPORT_EMAIL : configured.trim();
   if (!to) return;
 
   await sendFeedbackNotificationEmail(to, {
