@@ -9,3 +9,4 @@ export * from './gitlab.js';
 export * from './sso.js';
 export * from './byoc.js';
 export * from './location.js';
+export * from './feedback.js';

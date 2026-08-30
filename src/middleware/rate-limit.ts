@@ -52,3 +52,13 @@ export const slackTestLimit = rateLimiter({
   keyGenerator: (c) => `slacktest:${ipKey(c)}`,
   handler: limited('Please wait a minute before sending another test message.'),
 });
+
+// In-product feedback. Session-authed already, so this is a spam backstop rather than
+// a security control; it sits before requireAuth (which is why it keys on IP, not the
+// user) so a flood never reaches the DB or the Slack webhook.
+export const feedbackLimit = rateLimiter({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  limit: 20,
+  keyGenerator: (c) => `feedback:${ipKey(c)}`,
+  handler: limited('You have sent a lot of feedback recently. Please try again later.'),
+});

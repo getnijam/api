@@ -101,3 +101,64 @@ export async function sendPasswordResetEmail(email: string, rawToken: string): P
     throw new Error(`Resend failed to send password reset email: ${error.message}`);
   }
 }
+
+/** Escape user-supplied text before it goes into an email's HTML body. */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export interface FeedbackEmailPayload {
+  kind: string;
+  message: string;
+  reporterEmail: string;
+  /** The reporter's user id. Impersonation takes a uuid and nothing else, so this is
+   *  what makes a note directly actionable without a lookup. */
+  reporterUserId: string;
+  orgName?: string | null;
+  path?: string;
+  /** Presigned screenshot URL, when one was captured and uploaded. */
+  screenshotUrl?: string | null;
+}
+
+/**
+ * Product feedback landing in the founder's inbox. Unlike every other template here
+ * this one is addressed to us, not to a customer, so it reads like a report: the note
+ * first, the provenance under it. Sent only when FEEDBACK_NOTIFY_EMAIL is set.
+ */
+export async function sendFeedbackNotificationEmail(
+  to: string,
+  payload: FeedbackEmailPayload,
+): Promise<void> {
+  const meta = [
+    `From: ${escapeHtml(payload.reporterEmail)}`,
+    `User ID: ${escapeHtml(payload.reporterUserId)}`,
+    payload.orgName ? `Org: ${escapeHtml(payload.orgName)}` : null,
+    payload.path ? `Page: ${escapeHtml(payload.path)}` : null,
+  ].filter(Boolean);
+
+  const screenshot = payload.screenshotUrl
+    ? `<p style="margin: 0 0 24px;"><a href="${payload.screenshotUrl}" style="color: #0f6d80;">View screenshot</a> (link expires in 7 days)</p>`
+    : "";
+
+  const { error } = await resend.emails.send({
+    from: EMAIL_FROM,
+    to,
+    subject: `Nijam feedback (${payload.kind}) from ${payload.reporterEmail}`,
+    html: `
+      <div style="font-family: -apple-system, system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; color: #1a1a1a;">
+        <h2 style="margin: 0 0 16px; font-size: 20px;">New ${escapeHtml(payload.kind)} feedback</h2>
+        <p style="margin: 0 0 24px; line-height: 1.6; white-space: pre-wrap;">${escapeHtml(payload.message)}</p>
+        ${screenshot}
+        <p style="margin: 0; color: #666; font-size: 13px; line-height: 1.6;">${meta.join("<br />")}</p>
+      </div>
+    `,
+  });
+
+  if (error) {
+    throw new Error(`Resend failed to send feedback notification: ${error.message}`);
+  }
+}
