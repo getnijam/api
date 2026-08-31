@@ -371,6 +371,8 @@ export const TestCase = z
     title: z.string(),
     titlePath: z.array(z.string()),
     status: z.enum(['passed', 'failed', 'flaky', 'skipped']),
+    /** Whether this test is currently quarantined (its failures do not block). */
+    quarantined: z.boolean(),
     attempts: z.array(AttemptSummary),
   })
   .openapi('TestCase');

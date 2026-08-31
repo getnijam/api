@@ -5,6 +5,7 @@ import { getDataDb, resolveOrgForRun } from '../../db/data-db.js';
 import { runs, testExecutions } from '../../db/schema/index.js';
 import type { TestAttachment, TestExecution } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
+import { listQuarantinedTestIds } from '../../services/quarantine.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
 import { accessorAllowsProject } from '../../services/read-access.js';
 import { testStatus } from '../../services/run-detail.js';
@@ -82,6 +83,7 @@ export function registerGetRunFileTests(app: OpenAPIHono<AppEnv>): void {
       else byTest.set(e.testId, [e]);
     }
 
+    const quarantined = await listQuarantinedTestIds(dataDb, run.projectId);
     const tests = await Promise.all(
       [...byTest.values()].map(async (group) => {
         const attemptsRows = [...group].sort((a, b) => a.retry - b.retry);
@@ -103,6 +105,7 @@ export function registerGetRunFileTests(app: OpenAPIHono<AppEnv>): void {
           title: first.title,
           titlePath: first.titlePath,
           status: testStatus(attemptsRows),
+          quarantined: quarantined.has(first.testId),
           attempts,
         };
       }),
