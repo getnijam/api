@@ -1,4 +1,5 @@
 import type { Project, Run } from '../../db/schema/index.js';
+import type { QuarantinedFailure } from '../quarantine.js';
 
 /**
  * The provider-agnostic contract behind the SCM integrations (GitHub PR checks +
@@ -14,9 +15,15 @@ export interface RunCounts {
   flaky: number;
   skipped: number;
   total: number;
+  /** How many of `failed` are quarantined, and so do not block. Absent = 0. */
+  quarantined?: number;
 }
 
-/** A run's display outcome: failed → red, passed/flaky → green (flaky still merges). */
+/**
+ * A run's display outcome: failed → red, passed/flaky → green (flaky still merges).
+ * A run whose only failures are quarantined resolves to `flaky`, never `passed`: it is
+ * green, but it is not clean, and the surfaces must say so. See plans/QUARANTINE_PLAN.md.
+ */
 export type RunDisplayStatus = 'passed' | 'failed' | 'flaky';
 
 /** Everything a message builder needs, resolved once by the dispatcher. */
@@ -34,6 +41,9 @@ export interface RunOutcome {
   framework: 'playwright' | 'pytest' | 'vitest' | null;
   branch: string | null;
   commitSha: string | null;
+  /** Failed tests that were quarantined at finalize, and the tests themselves. */
+  quarantined: number;
+  quarantinedTests: QuarantinedFailure[];
 }
 
 /**

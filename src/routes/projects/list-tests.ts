@@ -4,6 +4,7 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { runs, testExecutions } from '../../db/schema/index.js';
 import { getDataDb } from '../../db/data-db.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
+import { listQuarantinedTestIds, withQuarantine } from '../../services/quarantine.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { findProjectForMember } from '../../services/org.js';
 import { buildProjectTests } from '../../services/test-explorer.js';
@@ -52,7 +53,8 @@ export function registerListProjectTests(app: OpenAPIHono<AppEnv>): void {
         })
       : [];
 
-    const tests = buildProjectTests(recentRuns, execs);
+    const quarantined = await listQuarantinedTestIds(dataDb, projectId);
+    const tests = withQuarantine(buildProjectTests(recentRuns, execs), quarantined);
     const specFileCount = new Set(tests.map((t) => t.file)).size;
     return c.json({ tests, specFileCount }, 200);
   });

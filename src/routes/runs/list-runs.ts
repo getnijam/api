@@ -138,6 +138,12 @@ export function registerListRuns(app: OpenAPIHono<AppEnv>): void {
           failed: rollup.counts.failed,
           skipped: rollup.counts.skipped,
           flaky: rollup.counts.flaky,
+          // Approximation for the clubbed row: the representative (latest) attempt's
+          // count, clamped so it can never exceed the cross-attempt failures and render
+          // as "1 failed, 2 quarantined". An exact rollup would mean intersecting the
+          // quarantine list with each group's rolled-up failures, a per-group query on a
+          // paginated list endpoint. The run detail page reports the exact per-run count.
+          quarantined: Math.min(rep.quarantinedFailed, rollup.counts.failed),
         };
       }
       return [summary];

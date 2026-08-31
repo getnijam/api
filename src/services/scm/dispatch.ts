@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/node';
 import type { Project, Run } from '../../db/schema/index.js';
+import { NO_QUARANTINE, type QuarantineOutcome } from '../quarantine.js';
 import { runWebUrl } from './format.js';
 import { pickDriver, type PickedDriver } from './route.js';
 import type { RunCounts, RunDisplayStatus, RunOutcome, ScmDriver } from './types.js';
@@ -68,10 +69,11 @@ export async function dispatchRunFinalized(input: {
   run: Run & { project: Project };
   counts: RunCounts;
   finishedAt: Date;
+  quarantine?: QuarantineOutcome;
 }): Promise<void> {
-  const { run, counts, finishedAt } = input;
+  const { run, counts, finishedAt, quarantine } = input;
   await softly(run, run.project.orgId, 'finalize', async ({ driver, connection }) => {
-    const outcome = buildOutcome(run, counts, finishedAt);
+    const outcome = buildOutcome(run, counts, finishedAt, quarantine);
     return driver.onRunFinalized({ run, connection, outcome });
   });
 }
@@ -80,9 +82,14 @@ function buildOutcome(
   run: Run & { project: Project },
   counts: RunCounts,
   finishedAt: Date,
+  quarantine: QuarantineOutcome = NO_QUARANTINE,
 ): RunOutcome {
-  const status: RunDisplayStatus =
-    counts.failed > 0 ? 'failed' : counts.flaky > 0 ? 'flaky' : 'passed';
+  // Quarantined failures do not block, but they are not nothing either: a run carrying
+  // one is green-but-not-clean (`flaky`), never a plain `passed`.
+  const quarantined = counts.quarantined ?? quarantine.count;
+  const blocking = counts.failed - quarantined;
+  const softlyImperfect = counts.flaky > 0 || quarantined > 0;
+  const status: RunDisplayStatus = blocking > 0 ? 'failed' : softlyImperfect ? 'flaky' : 'passed';
   const durationSec = Math.max(
     0,
     Math.round((finishedAt.getTime() - run.startedAt.getTime()) / 1000),
@@ -100,6 +107,8 @@ function buildOutcome(
     framework: run.project.testFramework,
     branch: run.branch,
     commitSha: run.commitSha,
+    quarantined,
+    quarantinedTests: quarantine.tests,
   };
 }
 

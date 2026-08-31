@@ -4,6 +4,7 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { runs, testExecutions } from '../../db/schema/index.js';
 import { getDataDb } from '../../db/data-db.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
+import { listQuarantinedTestIds, withQuarantine } from '../../services/quarantine.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
 import { findProjectForAccessor } from '../../services/read-access.js';
 import { buildFailingTests } from '../../services/test-explorer.js';
@@ -66,7 +67,8 @@ export function registerListProjectFailingTests(app: OpenAPIHono<AppEnv>): void 
         })
       : [];
 
-    const tests = buildFailingTests(recentRuns, execs);
+    const quarantined = await listQuarantinedTestIds(dataDb, projectId);
+    const tests = withQuarantine(buildFailingTests(recentRuns, execs), quarantined);
     return c.json({ tests, runWindow: recentRuns.length }, 200);
   });
 }

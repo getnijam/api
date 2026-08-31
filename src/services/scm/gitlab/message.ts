@@ -1,4 +1,12 @@
-import { countLine, frameworkIcon, fmtDuration, ICON, LABEL, metaLine } from '../format.js';
+import {
+  countLine,
+  frameworkIcon,
+  fmtDuration,
+  ICON,
+  metaLine,
+  quarantineBlock,
+  statusLabel,
+} from '../format.js';
 import type { RunDisplayStatus, RunOutcome } from '../types.js';
 import type { CommitStatusState } from './api.js';
 
@@ -18,7 +26,7 @@ export function stateFor(status: RunDisplayStatus): CommitStatusState {
 
 /** The one-line status description (GitLab truncates at 255 chars). */
 export function statusDescription(o: RunOutcome): string {
-  return `${LABEL[o.status]}, ${countLine(o)} · ${fmtDuration(o.durationSec)}`;
+  return `${statusLabel(o)}, ${countLine(o)} · ${fmtDuration(o.durationSec)}`;
 }
 
 /** The sticky merge-request note body (Markdown). */
@@ -27,7 +35,10 @@ export function buildNote(o: RunOutcome): string {
     NOTE_MARKER,
     `### ${ICON[o.status]} Nijam, ${frameworkIcon(o.framework)} ${o.projectName}`,
     '',
-    `**${LABEL[o.status]}** · ${countLine(o)}`,
+    `**${statusLabel(o)}** · ${countLine(o)}`,
+    // Spread, not a bare value: an empty block would otherwise leave a stray blank line
+    // in every ordinary run's comment.
+    ...(o.quarantined > 0 ? [quarantineBlock(o)] : []),
     '',
     `[View full results →](${o.runUrl})`,
     '',

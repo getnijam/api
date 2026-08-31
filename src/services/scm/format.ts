@@ -18,6 +18,38 @@ export const LABEL: Record<RunDisplayStatus, string> = {
   failed: 'Failed',
 };
 
+/**
+ * The headline label. `LABEL[status]` is not enough on its own: a run whose only failures
+ * are quarantined resolves to `flaky`, and calling that "Passed with flakes" would be a
+ * lie. A check that is green because of quarantine has to say so, everywhere it appears.
+ * See plans/QUARANTINE_PLAN.md decision 8.
+ */
+export function statusLabel(o: RunOutcome): string {
+  if (o.status !== 'failed' && o.quarantined > 0) {
+    return `Passed, ${o.quarantined} quarantined ${o.quarantined === 1 ? 'test' : 'tests'} failed`;
+  }
+  return LABEL[o.status];
+}
+
+/**
+ * The Markdown block naming the quarantined tests that failed, for the PR comment, the
+ * MR note and the check output panel. Empty string when there are none, so callers can
+ * splice it in unconditionally.
+ */
+export function quarantineBlock(o: RunOutcome): string {
+  if (o.quarantined === 0) return '';
+  const lines = o.quarantinedTests.map((t) => `- \`${t.title}\` <sub>${t.file}</sub>`);
+  // The snapshot count is the authority; if an entry was removed since the run finalized
+  // we may have fewer rows to name than the count, so say so rather than under-reporting.
+  const unnamed = o.quarantined - o.quarantinedTests.length;
+  if (unnamed > 0) lines.push(`- and ${unnamed} more`);
+  return [
+    '',
+    '**Quarantined, not counted as a failure**',
+    ...lines,
+  ].join('\n');
+}
+
 // Neither GitHub nor GitLab Markdown renders inline SVG, so the framework "icon" is
 // an emoji that matches each tool's mark (Playwright mask / Python / Vitest bolt).
 const FRAMEWORK_ICON: Record<'playwright' | 'pytest' | 'vitest', string> = {
@@ -41,6 +73,7 @@ export function countLine(o: RunOutcome): string {
   const parts = [`${o.passed} passed`];
   if (o.flaky > 0) parts.push(`${o.flaky} flaky`);
   if (o.failed > 0) parts.push(`${o.failed} failed`);
+  if (o.quarantined > 0) parts.push(`${o.quarantined} quarantined`);
   if (o.skipped > 0) parts.push(`${o.skipped} skipped`);
   return parts.join(' · ');
 }

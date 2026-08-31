@@ -172,7 +172,19 @@ export const ArtifactUploadedResponse = z
   })
   .openapi('ArtifactUploadedResponse');
 
-export const RunStats = RunStatsBody.nullable();
+/**
+ * Response stats. Deliberately NOT `RunStatsBody` itself: that doubles as the reporter's
+ * finalize payload, and `quarantined` is server-computed, never reported.
+ */
+export const RunStats = RunStatsBody.extend({
+  /**
+   * How many of `failed` were quarantined, and so did not make the run a failure. A
+   * subset of `failed`, not a sibling of it. Non-zero means the run is green but not
+   * clean, which the UI must render distinctly from a plain pass.
+   * See plans/QUARANTINE_PLAN.md.
+   */
+  quarantined: z.number().int(),
+}).nullable();
 
 export const RunSummary = z
   .object({
@@ -241,7 +253,7 @@ export const RunFiltersResponse = z
   .openapi('RunFiltersResponse');
 
 /** Status filter is a partition over (status, statFlaky). */
-export const RunStatusFilter = z.enum(['all', 'passed', 'failed', 'flaky']);
+export const RunStatusFilter = z.enum(['all', 'passed', 'failed', 'flaky', 'quarantined']);
 
 export const RunFileSummary = z
   .object({
@@ -251,6 +263,8 @@ export const RunFileSummary = z
     failed: z.number().int(),
     flaky: z.number().int(),
     skipped: z.number().int(),
+    /** How many of this file's `failed` tests are quarantined. A subset of `failed`. */
+    quarantined: z.number().int(),
     // True for a planned spec file that hasn't run any test yet (shown as pending).
     pending: z.boolean(),
   })
@@ -263,6 +277,8 @@ export const RunAggregate = z
     failed: z.number().int(),
     flaky: z.number().int(),
     skipped: z.number().int(),
+    /** How many of `failed` are quarantined. A subset of `failed`, not a sibling. */
+    quarantined: z.number().int(),
     durationSec: z.number().nullable(),
   })
   .openapi('RunAggregate');
@@ -356,6 +372,8 @@ export const TestCase = z
     title: z.string(),
     titlePath: z.array(z.string()),
     status: z.enum(['passed', 'failed', 'flaky', 'skipped']),
+    /** Whether this test is currently quarantined (its failures do not mark a run failed). */
+    quarantined: z.boolean(),
     attempts: z.array(AttemptSummary),
   })
   .openapi('TestCase');
@@ -428,6 +446,7 @@ export function disjointStats(run: Run): z.infer<typeof RunStats> {
     failed: run.statFailed ?? 0,
     skipped: run.statSkipped ?? 0,
     flaky: run.statFlaky ?? 0,
+    quarantined: run.quarantinedFailed,
   };
 }
 

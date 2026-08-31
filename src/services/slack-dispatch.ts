@@ -16,6 +16,7 @@ import {
 import { buildRunMessage } from './slack-message.js';
 import type { RunMessageTest } from './slack-message.js';
 import { postMessage } from './slack.js';
+import { NO_QUARANTINE, type QuarantineOutcome } from './quarantine.js';
 
 function webUrl(): string {
   return (process.env.WEB_URL ?? 'http://localhost:5173').replace(/\/+$/, '');
@@ -42,18 +43,22 @@ async function shouldPost(
   integration: SlackIntegration,
   run: Run,
   summary: RunAggregate,
+  // Failures that actually block. A run whose only failures are quarantined did not
+  // break the build, so it must not fire the fail/regression triggers; `every` still
+  // posts it, and the message names the quarantined tests either way.
+  blockingFailed: number,
 ): Promise<boolean> {
   switch (integration.triggerMode) {
     case 'every':
       return true;
     case 'fail':
-      return summary.failed > 0;
+      return blockingFailed > 0;
     case 'failflaky':
-      return summary.failed > 0 || summary.flaky > 0;
+      return blockingFailed > 0 || summary.flaky > 0;
     case 'regression': {
       // Strictly a failure right after a green run on the same branch. No previous
       // run, an unknown branch, or an already-failing previous run all stay quiet.
-      if (summary.failed === 0) return false;
+      if (blockingFailed === 0) return false;
       return (await previousRunPassed(dataDb, run)) === true;
     }
     default:
@@ -88,6 +93,8 @@ export interface DispatchInput {
   executions: TestExecution[];
   summary: RunAggregate;
   finishedAt: Date;
+  /** Failed-but-quarantined tests, resolved once at finalize. Absent = none. */
+  quarantine?: QuarantineOutcome;
 }
 
 /**
@@ -98,7 +105,8 @@ export interface DispatchInput {
  * reporter only ever sees its `ok:true`.
  */
 export async function dispatchRunNotification(input: DispatchInput): Promise<void> {
-  const { run, executions, summary, finishedAt } = input;
+  const { run, executions, summary, finishedAt, quarantine = NO_QUARANTINE } = input;
+  const blockingFailed = summary.failed - quarantine.count;
   const orgId = run.project.orgId;
   const dataDb = await getDataDb(orgId);
   try {
@@ -121,7 +129,7 @@ export async function dispatchRunNotification(input: DispatchInput): Promise<voi
     const channelId = projectSetting?.channelId ?? integration.defaultChannelId;
     if (!channelId) return;
 
-    if (!(await shouldPost(dataDb, integration, run, summary))) return;
+    if (!(await shouldPost(dataDb, integration, run, summary, blockingFailed))) return;
 
     const durationSec = Math.max(0, Math.round((finishedAt.getTime() - run.startedAt.getTime()) / 1000));
     const message = buildRunMessage({
@@ -142,6 +150,7 @@ export async function dispatchRunNotification(input: DispatchInput): Promise<voi
         failed: summary.failed,
         flaky: summary.flaky,
         skipped: summary.skipped,
+        quarantined: quarantine.count,
         durationSec,
       },
       topTests: topTests(executions),

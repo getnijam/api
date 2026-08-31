@@ -1,4 +1,12 @@
-import { countLine, frameworkIcon, fmtDuration, ICON, LABEL, metaLine } from '../format.js';
+import {
+  countLine,
+  frameworkIcon,
+  fmtDuration,
+  ICON,
+  metaLine,
+  quarantineBlock,
+  statusLabel,
+} from '../format.js';
 import type { RunDisplayStatus, RunOutcome } from '../types.js';
 import type { CheckConclusion, CheckOutput } from './api.js';
 
@@ -18,8 +26,16 @@ export function conclusionFor(status: RunDisplayStatus): CheckConclusion {
 /** The check run's output panel (Checks tab). */
 export function checkOutput(o: RunOutcome): CheckOutput {
   return {
-    title: `${LABEL[o.status]}, ${countLine(o)}`,
-    summary: `${ICON[o.status]} ${frameworkIcon(o.framework)} **${o.projectName}** · ${countLine(o)} · ${fmtDuration(o.durationSec)}\n\n[View full results on Nijam →](${o.runUrl})`,
+    title: `${statusLabel(o)}, ${countLine(o)}`,
+    summary: [
+      `${ICON[o.status]} ${frameworkIcon(o.framework)} **${o.projectName}** · ${countLine(o)} · ${fmtDuration(o.durationSec)}`,
+      // Only this line is conditional. It must not be dropped with a `filter(Boolean)`
+      // that also eats the blank spacer below, or the link gets absorbed into the
+      // bullet list Markdown emits above it.
+      ...(o.quarantined > 0 ? [quarantineBlock(o)] : []),
+      '',
+      `[View full results on Nijam →](${o.runUrl})`,
+    ].join('\n'),
   };
 }
 
@@ -29,7 +45,10 @@ export function buildComment(o: RunOutcome): string {
     COMMENT_MARKER,
     `### ${ICON[o.status]} Nijam, ${frameworkIcon(o.framework)} ${o.projectName}`,
     '',
-    `**${LABEL[o.status]}** · ${countLine(o)}`,
+    `**${statusLabel(o)}** · ${countLine(o)}`,
+    // Spread, not a bare value: an empty block would otherwise leave a stray blank line
+    // in every ordinary run's comment.
+    ...(o.quarantined > 0 ? [quarantineBlock(o)] : []),
     '',
     `[View full results →](${o.runUrl})`,
     '',
