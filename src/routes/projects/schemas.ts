@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import type { Project, Run } from '../../db/schema/index.js';
+import type { Project, QuarantinedTest, Run } from '../../db/schema/index.js';
 
 /** Card-glyph keys. Stored as short keys; the frontend owns the visual mapping. The
  *  last three are per-framework glyphs (selectable only for the matching framework). */
@@ -306,5 +306,45 @@ export function serializeProject(
     createdAt: p.createdAt.toISOString(),
     stats: rollup.stats,
     chartRuns: rollup.chartRuns,
+  };
+}
+
+/** One quarantine entry: the test, who parked it and when. */
+export const QuarantineEntry = z
+  .object({
+    testId: z.string(),
+    // Denormalized off the execution at the time of quarantining. Nullable for entries
+    // created before we had them, and because Playwright's testId carries no title.
+    file: z.string().nullable(),
+    title: z.string().nullable(),
+    reason: z.string().nullable(),
+    quarantinedByUserId: z.string().uuid().nullable(),
+    createdAt: z.string(),
+  })
+  .openapi('QuarantineEntry');
+
+export const QuarantineListResponse = z
+  .object({ entries: z.array(QuarantineEntry) })
+  .openapi('QuarantineListResponse');
+
+export const AddQuarantineBody = z
+  .object({
+    testId: z.string().min(1).max(1024),
+    file: z.string().max(1024).optional(),
+    title: z.string().max(1024).optional(),
+    reason: z.string().max(2048).optional(),
+  })
+  .openapi('AddQuarantineBody');
+
+export function serializeQuarantineEntry(
+  q: QuarantinedTest,
+): z.infer<typeof QuarantineEntry> {
+  return {
+    testId: q.testId,
+    file: q.file,
+    title: q.title,
+    reason: q.reason,
+    quarantinedByUserId: q.quarantinedByUserId,
+    createdAt: q.createdAt.toISOString(),
   };
 }

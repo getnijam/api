@@ -50,3 +50,5 @@ export const quarantinedTestsRelations = relations(quarantinedTests, ({ one }) =
     references: [projects.id],
   }),
 }));
+
+export type QuarantinedTest = typeof quarantinedTests.$inferSelect;

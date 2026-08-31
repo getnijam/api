@@ -11,6 +11,9 @@ import { registerListProjectFlakyTests } from './list-flaky-tests.js';
 import { registerListProjectFailingTests } from './list-failing-tests.js';
 import { registerGetProjectFlakyTrend } from './get-flaky-trend.js';
 import { registerGetProjectTest } from './get-test.js';
+import { registerListProjectQuarantine } from './list-quarantine.js';
+import { registerAddProjectQuarantine } from './add-quarantine.js';
+import { registerRemoveProjectQuarantine } from './remove-quarantine.js';
 
 /** Register every project route on the app (session-authed; reads marked with
  *  requireReadAccess also accept a secret key, see middleware/require-read-access). */
@@ -26,4 +29,7 @@ export function registerProjectRoutes(app: OpenAPIHono<AppEnv>): void {
   registerListProjectFailingTests(app);
   registerGetProjectFlakyTrend(app);
   registerGetProjectTest(app);
+  registerListProjectQuarantine(app);
+  registerAddProjectQuarantine(app);
+  registerRemoveProjectQuarantine(app);
 }
