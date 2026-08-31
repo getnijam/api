@@ -84,6 +84,12 @@ export const runs = pgTable(
     statSkipped: integer('stat_skipped'),
     statFlaky: integer('stat_flaky'),
 
+    // How many of this run's failed tests were quarantined at the moment it finalized.
+    // Unlike the stat_* family above this is SERVER-computed, not reported, and it is a
+    // deliberate snapshot: removing a test from quarantine later must not rewrite what a
+    // past run says it did. See plans/QUARANTINE_PLAN.md decision 3.
+    quarantinedFailed: integer('quarantined_failed').notNull().default(0),
+
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },

@@ -25,7 +25,15 @@ export interface RunMessageInput {
     ciProvider: string | null;
     ciRunUrl: string | null;
   };
-  counts: { passed: number; failed: number; flaky: number; skipped: number; durationSec: number | null };
+  counts: {
+    passed: number;
+    failed: number;
+    flaky: number;
+    skipped: number;
+    /** How many of `failed` are quarantined, and so did not block the build. */
+    quarantined?: number;
+    durationSec: number | null;
+  };
   topTests: RunMessageTest[];
   detailLevel: 'compact' | 'full';
   layout: 'classic' | 'blockkit';
@@ -38,7 +46,20 @@ interface StatusMeta {
 }
 
 function statusMeta(counts: RunMessageInput['counts']): StatusMeta {
-  if (counts.failed > 0) return { emoji: '🔴', label: 'Tests failed', color: '#E01E5A' };
+  // Quarantined failures do not block, so they never turn the message red. They do stop
+  // it being a clean pass: amber, and the label says why. See plans/QUARANTINE_PLAN.md.
+  const quarantined = counts.quarantined ?? 0;
+  if (counts.failed - quarantined > 0) {
+    return { emoji: '🔴', label: 'Tests failed', color: '#E01E5A' };
+  }
+  if (quarantined > 0) {
+    const plural = quarantined === 1 ? 'test' : 'tests';
+    return {
+      emoji: '🟡',
+      label: `Passed, ${quarantined} quarantined ${plural} failed`,
+      color: '#ECB22E',
+    };
+  }
   if (counts.flaky > 0) return { emoji: '🟡', label: 'Passed with flaky tests', color: '#ECB22E' };
   return { emoji: '✅', label: 'All tests passed', color: '#2EB67D' };
 }
@@ -118,6 +139,9 @@ export function buildRunMessage(input: RunMessageInput): SlackMessagePayload {
         { type: 'mrkdwn', text: `*Failed*\n${input.counts.failed}` },
         { type: 'mrkdwn', text: `*Flaky*\n${input.counts.flaky}` },
         { type: 'mrkdwn', text: `*Skipped*\n${input.counts.skipped}` },
+        ...(input.counts.quarantined
+          ? [{ type: 'mrkdwn' as const, text: `*Quarantined*\n${input.counts.quarantined}` }]
+          : []),
       ],
     },
   ];
@@ -160,7 +184,7 @@ export function buildRunMessage(input: RunMessageInput): SlackMessagePayload {
 
   const countSummary = `${input.counts.failed} failed, ${input.counts.passed} passed${
     input.counts.flaky ? `, ${input.counts.flaky} flaky` : ''
-  }`;
+  }${input.counts.quarantined ? `, ${input.counts.quarantined} quarantined` : ''}`;
   const text = `${meta.emoji} ${input.project.name}, ${meta.label}${branch ? ` on ${branch}` : ''} (${countSummary})`;
 
   // Classic = the same blocks wrapped in a colored attachment bar; Block Kit = top-level.

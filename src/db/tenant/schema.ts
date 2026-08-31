@@ -83,6 +83,10 @@ export const runs = pgTable(
     statSkipped: integer('stat_skipped'),
     statFlaky: integer('stat_flaky'),
 
+    // Server-computed snapshot of how many failed tests were quarantined when this run
+    // finalized. See plans/QUARANTINE_PLAN.md decision 3.
+    quarantinedFailed: integer('quarantined_failed').notNull().default(0),
+
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -284,6 +288,27 @@ export const runsRelations = relations(runs, ({ one, many }) => ({
   executions: many(testExecutions),
 }));
 
+export const quarantinedTests = pgTable(
+  'quarantined_tests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    testId: text('test_id').notNull(),
+    file: text('file'),
+    title: text('title'),
+    reason: text('reason'),
+    quarantinedByUserId: uuid('quarantined_by_user_id'), // control-plane ref, plain uuid here
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    projectIdx: index().on(t.projectId),
+    projectTestUnique: unique().on(t.projectId, t.testId),
+  }),
+);
+
 export const testExecutionsRelations = relations(testExecutions, ({ one, many }) => ({
   run: one(runs, { fields: [testExecutions.runId], references: [runs.id] }),
   attachments: many(testAttachments),
@@ -306,4 +331,8 @@ export const projectSlackSettingsRelations = relations(projectSlackSettings, ({ 
 
 export const projectGithubSettingsRelations = relations(projectGithubSettings, ({ one }) => ({
   project: one(projects, { fields: [projectGithubSettings.projectId], references: [projects.id] }),
+}));
+
+export const quarantinedTestsRelations = relations(quarantinedTests, ({ one }) => ({
+  project: one(projects, { fields: [quarantinedTests.projectId], references: [projects.id] }),
 }));
