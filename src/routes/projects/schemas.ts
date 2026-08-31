@@ -193,6 +193,8 @@ export const TestCaseSummary = z
     /** 1-based source line of the test (null for runs before line capture). */
     line: z.number().int().nullable(),
     lastRunAt: z.string().datetime(),
+    /** Whether this test is currently quarantined (its failures do not block). */
+    quarantined: z.boolean(),
   })
   .openapi('TestCaseSummary');
 
@@ -309,6 +311,20 @@ export function serializeProject(
   };
 }
 
+/** Who quarantined a test. Null when the user has since been deleted. */
+export const QuarantineActor = z
+  .object({ id: z.string().uuid(), name: z.string().nullable(), email: z.string() })
+  .openapi('QuarantineActor');
+
+/** One run's outcome for a quarantined test, newest first. */
+export const QuarantineHistoryEntry = z
+  .object({
+    runId: z.string().uuid(),
+    status: z.enum(['passed', 'failed', 'flaky', 'skipped']),
+    startedAt: z.string().datetime(),
+  })
+  .openapi('QuarantineHistoryEntry');
+
 /** One quarantine entry: the test, who parked it and when. */
 export const QuarantineEntry = z
   .object({
@@ -319,7 +335,16 @@ export const QuarantineEntry = z
     title: z.string().nullable(),
     reason: z.string().nullable(),
     quarantinedByUserId: z.string().uuid().nullable(),
+    /** Resolved from the control plane; null if the user was deleted. */
+    quarantinedBy: QuarantineActor.nullable(),
     createdAt: z.string(),
+    /** Recent per-run outcomes, newest first (bounded window). */
+    history: z.array(QuarantineHistoryEntry),
+    /**
+     * Consecutive passes counting back from the latest run that ran this test. The
+     * un-quarantine signal: a test passing for weeks is a candidate to come out.
+     */
+    consecutivePasses: z.number().int(),
   })
   .openapi('QuarantineEntry');
 
@@ -338,6 +363,11 @@ export const AddQuarantineBody = z
 
 export function serializeQuarantineEntry(
   q: QuarantinedTest,
+  extra?: {
+    actor?: z.infer<typeof QuarantineActor> | null;
+    history?: z.infer<typeof QuarantineHistoryEntry>[];
+    consecutivePasses?: number;
+  },
 ): z.infer<typeof QuarantineEntry> {
   return {
     testId: q.testId,
@@ -345,6 +375,9 @@ export function serializeQuarantineEntry(
     title: q.title,
     reason: q.reason,
     quarantinedByUserId: q.quarantinedByUserId,
+    quarantinedBy: extra?.actor ?? null,
     createdAt: q.createdAt.toISOString(),
+    history: extra?.history ?? [],
+    consecutivePasses: extra?.consecutivePasses ?? 0,
   };
 }

@@ -7,6 +7,7 @@ import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
 import { findProjectForAccessor } from '../../services/read-access.js';
 import { buildTestDetail } from '../../services/test-explorer.js';
+import { listQuarantinedTestIds } from '../../services/quarantine.js';
 import type { AppEnv } from '../../lib/types.js';
 import { TestDetailResponse } from './schemas.js';
 
@@ -81,8 +82,14 @@ export function registerGetProjectTest(app: OpenAPIHono<AppEnv>): void {
         }
       : null;
 
+    const quarantined = await listQuarantinedTestIds(dataDb, projectId);
     return c.json(
-      { test: detail.test, history: detail.history, latestRun: detail.latestRun, source },
+      {
+        test: { ...detail.test, quarantined: quarantined.has(detail.test.testId) },
+        history: detail.history,
+        latestRun: detail.latestRun,
+        source,
+      },
       200,
     );
   });

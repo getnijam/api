@@ -11,7 +11,7 @@ const migrationsFolder = join(dirname(fileURLToPath(import.meta.url)), 'migratio
 
 // The latest tenant migration tag, stored on org_byoc_configs.db_schema_version after a
 // successful migrate. BUMP this whenever a new tenant migration is generated.
-export const TENANT_SCHEMA_VERSION = '0000_init_tenant';
+export const TENANT_SCHEMA_VERSION = '0002_test_quarantine';
 
 /**
  * Test connectivity to a customer's Postgres (connect + trivial query), without touching

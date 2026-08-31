@@ -1,8 +1,9 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { quarantinedTests } from '../db/schema/index.js';
+import { quarantinedTests, runs, testExecutions } from '../db/schema/index.js';
 import type { TestExecution } from '../db/schema/index.js';
 import { testStatus } from './run-detail.js';
+import type { TestStatus } from './run-detail.js';
 
 /** A quarantined test that failed in a run, as the message builders need to name it. */
 export interface QuarantinedFailure {
@@ -83,12 +84,103 @@ export async function quarantinedFailuresForRun(
   return { count: snapshotCount, tests: resolved.tests };
 }
 
+/**
+ * Tag a list of tests with their quarantine state. Applied at the route's serialization
+ * step rather than threaded through buildProjectTests/buildFlakyTests/buildFailingTests,
+ * so the three aggregation functions stay pure and unaware of quarantine.
+ */
+export function withQuarantine<T extends { testId: string }>(
+  tests: T[],
+  quarantined: ReadonlySet<string>,
+): (T & { quarantined: boolean })[] {
+  return tests.map((t) => ({ ...t, quarantined: quarantined.has(t.testId) }));
+}
+
 /** Quarantine entries for a project, newest first, with who and when. */
 export async function listQuarantine(dataDb: Db, projectId: string) {
   return dataDb.query.quarantinedTests.findMany({
     where: eq(quarantinedTests.projectId, projectId),
     orderBy: (t, { desc }) => [desc(t.createdAt)],
   });
+}
+
+/** How many runs back the quarantine view looks when summarising a test's behaviour. */
+const HISTORY_RUNS = 20;
+
+/** One run's outcome for a quarantined test, newest first. */
+export interface QuarantineHistoryEntry {
+  runId: string;
+  status: TestStatus;
+  startedAt: string;
+}
+
+export interface QuarantineHistory {
+  entries: QuarantineHistoryEntry[];
+  /**
+   * Consecutive passes counting back from the most recent run that ran this test.
+   * This is the un-quarantine signal: a test that has passed for weeks is a candidate
+   * for coming out, which is the difference between a ledger and a `test.skip()`
+   * graveyard. Flaky does NOT count as a pass, it is exactly what got it parked.
+   */
+  consecutivePasses: number;
+}
+
+/**
+ * Recent per-run outcomes for each quarantined test, in one bounded pair of queries
+ * rather than one per entry. Scans the last HISTORY_RUNS finalized runs only, so the
+ * cost does not grow with the project's history or the size of the quarantine list.
+ */
+export async function quarantineHistories(
+  dataDb: Db,
+  projectId: string,
+  testIds: string[],
+): Promise<Map<string, QuarantineHistory>> {
+  const out = new Map<string, QuarantineHistory>();
+  if (testIds.length === 0) return out;
+
+  const recentRuns = await dataDb.query.runs.findMany({
+    where: and(eq(runs.projectId, projectId), isNotNull(runs.finishedAt)),
+    orderBy: [desc(runs.startedAt)],
+    limit: HISTORY_RUNS,
+    columns: { id: true, startedAt: true },
+  });
+  if (recentRuns.length === 0) return out;
+
+  const execs = await dataDb.query.testExecutions.findMany({
+    where: and(
+      inArray(testExecutions.runId, recentRuns.map((r) => r.id)),
+      inArray(testExecutions.testId, testIds),
+    ),
+  });
+
+  // (testId, runId) -> attempts, so each run yields one status via the shared rule.
+  const byTestRun = new Map<string, TestExecution[]>();
+  for (const e of execs) {
+    const key = `${e.testId}\u0000${e.runId}`;
+    const list = byTestRun.get(key);
+    if (list) list.push(e);
+    else byTestRun.set(key, [e]);
+  }
+
+  for (const testId of testIds) {
+    const entries: QuarantineHistoryEntry[] = [];
+    for (const run of recentRuns) {
+      const attempts = byTestRun.get(`${testId}\u0000${run.id}`);
+      if (!attempts) continue; // the test did not run in this run
+      entries.push({
+        runId: run.id,
+        status: testStatus(attempts),
+        startedAt: run.startedAt.toISOString(),
+      });
+    }
+    let consecutivePasses = 0;
+    for (const e of entries) {
+      if (e.status !== 'passed') break;
+      consecutivePasses += 1;
+    }
+    out.set(testId, { entries, consecutivePasses });
+  }
+  return out;
 }
 
 /** Quarantine entries matching any of `testIds` (for badging a list of tests). */
