@@ -9,6 +9,7 @@ import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireReadAccess } from '../../middleware/require-read-access.js';
 import { accessorAllowsProject } from '../../services/read-access.js';
 import { buildRunDetail } from '../../services/run-detail.js';
+import { listQuarantinedTestIds } from '../../services/quarantine.js';
 import { buildRunGroupRollup, compareAttempts } from '../../services/run-group.js';
 import type { AppEnv } from '../../lib/types.js';
 import { RunDetailResponse, serializeRun, serializeRunAttempt } from './schemas.js';
@@ -52,7 +53,10 @@ export function registerGetRun(app: OpenAPIHono<AppEnv>): void {
       orderBy: [asc(testExecutions.startedAt)],
     });
 
-    const { summary, files } = buildRunDetail(executions, run);
+    // The project's quarantine list, so the file rows and the in-run filter can tell a
+    // quarantined failure apart from a blocking one.
+    const quarantined = await listQuarantinedTestIds(dataDb, run.projectId);
+    const { summary, files } = buildRunDetail(executions, run, quarantined);
 
     // Clubbing: if this run is one attempt of a CI run that was re-run, attach the
     // sibling attempts + the cross-attempt rolled-up outcome.
