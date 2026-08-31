@@ -16,7 +16,7 @@ const removeQuarantineRoute = createRoute({
   path: '/v1/projects/{projectId}/quarantine/{testId}',
   operationId: 'removeProjectQuarantine',
   tags: ['projects'],
-  summary: 'Take a test out of quarantine so its failures block again (admin only)',
+  summary: 'Take a test out of quarantine so its failures count as failures again (admin only)',
   middleware: [requireAuth, blockImpersonation] as const,
   request: {
     params: z.object({ projectId: z.string().uuid(), testId: z.string().min(1) }),

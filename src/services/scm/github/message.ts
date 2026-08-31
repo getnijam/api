@@ -29,12 +29,13 @@ export function checkOutput(o: RunOutcome): CheckOutput {
     title: `${statusLabel(o)}, ${countLine(o)}`,
     summary: [
       `${ICON[o.status]} ${frameworkIcon(o.framework)} **${o.projectName}** · ${countLine(o)} · ${fmtDuration(o.durationSec)}`,
-      quarantineBlock(o),
+      // Only this line is conditional. It must not be dropped with a `filter(Boolean)`
+      // that also eats the blank spacer below, or the link gets absorbed into the
+      // bullet list Markdown emits above it.
+      ...(o.quarantined > 0 ? [quarantineBlock(o)] : []),
       '',
       `[View full results on Nijam →](${o.runUrl})`,
-    ]
-      .filter(Boolean)
-      .join('\n'),
+    ].join('\n'),
   };
 }
 
@@ -45,7 +46,9 @@ export function buildComment(o: RunOutcome): string {
     `### ${ICON[o.status]} Nijam, ${frameworkIcon(o.framework)} ${o.projectName}`,
     '',
     `**${statusLabel(o)}** · ${countLine(o)}`,
-    quarantineBlock(o),
+    // Spread, not a bare value: an empty block would otherwise leave a stray blank line
+    // in every ordinary run's comment.
+    ...(o.quarantined > 0 ? [quarantineBlock(o)] : []),
     '',
     `[View full results →](${o.runUrl})`,
     '',

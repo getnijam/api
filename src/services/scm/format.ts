@@ -45,7 +45,7 @@ export function quarantineBlock(o: RunOutcome): string {
   if (unnamed > 0) lines.push(`- and ${unnamed} more`);
   return [
     '',
-    '**Quarantined, not blocking**',
+    '**Quarantined, not counted as a failure**',
     ...lines,
   ].join('\n');
 }

@@ -178,9 +178,10 @@ export const ArtifactUploadedResponse = z
  */
 export const RunStats = RunStatsBody.extend({
   /**
-   * How many of `failed` were quarantined, and so did not block the build. A subset of
-   * `failed`, not a sibling of it. Non-zero means the run is green but not clean, which
-   * the UI must render distinctly from a plain pass. See plans/QUARANTINE_PLAN.md.
+   * How many of `failed` were quarantined, and so did not make the run a failure. A
+   * subset of `failed`, not a sibling of it. Non-zero means the run is green but not
+   * clean, which the UI must render distinctly from a plain pass.
+   * See plans/QUARANTINE_PLAN.md.
    */
   quarantined: z.number().int(),
 }).nullable();
@@ -371,7 +372,7 @@ export const TestCase = z
     title: z.string(),
     titlePath: z.array(z.string()),
     status: z.enum(['passed', 'failed', 'flaky', 'skipped']),
-    /** Whether this test is currently quarantined (its failures do not block). */
+    /** Whether this test is currently quarantined (its failures do not mark a run failed). */
     quarantined: z.boolean(),
     attempts: z.array(AttemptSummary),
   })

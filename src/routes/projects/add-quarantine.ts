@@ -15,7 +15,7 @@ const addQuarantineRoute = createRoute({
   path: '/v1/projects/{projectId}/quarantine',
   operationId: 'addProjectQuarantine',
   tags: ['projects'],
-  summary: 'Quarantine a test so its failures stop blocking the build (admin only)',
+  summary: 'Quarantine a test so its failures no longer mark a run as failed (admin only)',
   middleware: [requireAuth, blockImpersonation] as const,
   request: {
     params: z.object({ projectId: z.string().uuid() }),

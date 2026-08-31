@@ -193,7 +193,7 @@ export const TestCaseSummary = z
     /** 1-based source line of the test (null for runs before line capture). */
     line: z.number().int().nullable(),
     lastRunAt: z.string().datetime(),
-    /** Whether this test is currently quarantined (its failures do not block). */
+    /** Whether this test is currently quarantined (its failures do not mark a run failed). */
     quarantined: z.boolean(),
   })
   .openapi('TestCaseSummary');

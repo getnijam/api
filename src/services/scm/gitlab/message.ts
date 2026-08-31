@@ -36,7 +36,9 @@ export function buildNote(o: RunOutcome): string {
     `### ${ICON[o.status]} Nijam, ${frameworkIcon(o.framework)} ${o.projectName}`,
     '',
     `**${statusLabel(o)}** · ${countLine(o)}`,
-    quarantineBlock(o),
+    // Spread, not a bare value: an empty block would otherwise leave a stray blank line
+    // in every ordinary run's comment.
+    ...(o.quarantined > 0 ? [quarantineBlock(o)] : []),
     '',
     `[View full results →](${o.runUrl})`,
     '',
