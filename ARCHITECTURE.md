@@ -1036,15 +1036,15 @@ sequenceDiagram
   participant A as API
   participant DB as Postgres
 
-  Note over A: MAX_TESTS_PER_MONTH=100, the org is at 96 test results this cycle
+  Note over A: MAX_TESTS_PER_MONTH=1000, the org is at 996 test results this cycle
   R->>A: POST /v1/runs/:id/executions  (batch of 16, Bearer ingest key)
-  A->>DB: get-or-create this cycle's org_usage_periods row → 96, under the limit
+  A->>DB: get-or-create this cycle's org_usage_periods row → 996, under the limit
   A->>DB: insert executions (ON CONFLICT DO NOTHING) → 16 stored
-  A->>DB: test_results = 96 + 16 = 112
+  A->>DB: test_results = 996 + 16 = 1012
   A-->>R: 200 { ok: true }  (the crossing batch is stored in full)
   R->>A: POST /v1/runs/:id/executions  (next batch)
-  A->>DB: read the cycle row → 112, at or over the limit
-  A-->>R: 402 USAGE_LIMIT_REACHED, details { limit: 100, tests: 112, resetsAt }
+  A->>DB: read the cycle row → 1012, at or over the limit
+  A-->>R: 402 USAGE_LIMIT_REACHED, details { limit: 1000, tests: 1012, resetsAt }
   R->>R: print the notice once (limit, count, reset date) and stop sending
   Note over R: no more executions, artifacts or source for this run
   R->>A: PATCH /v1/runs/:id  (finalize is still sent, so the run is not left open)
@@ -1072,7 +1072,7 @@ answers 403 `ORG_LIMIT_REACHED` at `MAX_ORGS_PER_USER`. `listOrgs` returns `canC
 it asks. Joining an org, by invitation or by single sign-on auto-join, is never limited.
 
 **Hosted sandbox.** nijam.dev is the same code with `MAX_TESTS_PER_MONTH` and `MAX_ORGS_PER_USER` set
-(100 and 1 at the time of writing; the docs page "Hosted sandbox limits" is the reference). A
+(1,000 and 1 at the time of writing; the docs page "Hosted sandbox limits" is the reference). A
 self-hosted instance sets nothing and has no limits.
 
 ---
