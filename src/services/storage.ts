@@ -1,11 +1,7 @@
-import { eq } from 'drizzle-orm';
 import type { Readable } from 'node:stream';
-import { db } from '../db/client.js';
-import { orgByocConfigs } from '../db/schema/index.js';
-import type { OrgByocConfig } from '../db/schema/index.js';
-import { decryptSecret } from '../lib/crypto.js';
+import { ConfigError, envString } from '../lib/env.js';
 import type { ObjectStore } from './storage/types.js';
-import { getManagedR2Store, createS3Store } from './storage/s3-store.js';
+import { createS3Store } from './storage/s3-store.js';
 import { createGcsStore } from './storage/gcs-store.js';
 import { createAzureStore } from './storage/azure-store.js';
 
@@ -32,9 +28,8 @@ export function userAvatarKey(userId: string): string {
 
 /**
  * Browser origins allowed to fetch artifacts cross-origin. The Playwright trace viewer
- * (`trace.playwright.dev`) reads trace bytes via CORS-enforced `fetch()`, and the dashboard
- * may fetch artifacts for download, so both need to be allow-listed on a BYOC bucket. Mirrors
- * the managed R2 CORS policy (scripts/setup-r2-cors.ts).
+ * (`trace.playwright.dev`) reads trace bytes via CORS-enforced `fetch()`, and the
+ * dashboard may fetch artifacts for download, so both are allow-listed on the bucket.
  */
 export function artifactCorsOrigins(): string[] {
   const origins = ['https://trace.playwright.dev'];
@@ -44,136 +39,155 @@ export function artifactCorsOrigins(): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Store resolution.
+// The instance store, chosen once with STORAGE_PROVIDER.
 // ---------------------------------------------------------------------------
-
-/**
- * The managed R2 store. Holds avatars, org logos, and every artifact for orgs
- * without BYO-storage. Identity/control assets ALWAYS use this store.
- */
-export function getManagedStore(): ObjectStore {
-  return getManagedR2Store();
-}
 
 export type StorageProvider = 's3' | 'gcs' | 'azure';
 
-/** Plaintext inputs to build a BYOC artifact store (from a request or a decrypted row). */
-export type StorageBuildParams = {
-  provider: StorageProvider;
-  bucket: string;
-  region?: string | null;
-  endpoint?: string | null;
-  prefix?: string | null;
-  credentials: Record<string, string>;
-};
+export type StorageConfig =
+  | {
+      provider: 's3';
+      endpoint?: string;
+      publicEndpoint?: string;
+      region?: string;
+      bucket: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+      forcePathStyle: boolean;
+      prefix?: string;
+    }
+  | {
+      provider: 'gcs';
+      bucket: string;
+      clientEmail: string;
+      privateKey: string;
+      projectId?: string;
+      prefix?: string;
+    }
+  | {
+      provider: 'azure';
+      container: string;
+      accountName: string;
+      accountKey: string;
+      prefix?: string;
+    };
 
-/**
- * Build an {@link ObjectStore} for a provider from PLAINTEXT params. Shared by
- * {@link buildStoreFromConfig} (which decrypts a stored row) and the BYOC connection
- * test (which has the raw creds from the request). Throws if required fields are missing.
- */
-export function buildStore(p: StorageBuildParams): ObjectStore {
-  const prefix = p.prefix ?? undefined;
-  if (p.provider === 's3') {
-    return createS3Store({
-      endpoint: p.endpoint ?? undefined,
-      region: p.region ?? undefined,
-      bucket: p.bucket,
-      accessKeyId: required(p.credentials.accessKeyId, 'accessKeyId'),
-      secretAccessKey: required(p.credentials.secretAccessKey, 'secretAccessKey'),
-      forcePathStyle: true,
+/** Build an {@link ObjectStore} for a provider. */
+export function buildStore(config: StorageConfig): ObjectStore {
+  if (config.provider === 's3') return createS3Store(config);
+  if (config.provider === 'gcs') return createGcsStore(config);
+  return createAzureStore(config);
+}
+
+/** Collects required variables so one error names everything that is missing. */
+function requiredEnv(missing: string[]) {
+  // `names` are alternatives in order of preference (`S3_BUCKET`, then the older `R2_BUCKET`).
+  return (...names: string[]): string => {
+    for (const name of names) {
+      const value = envString(name);
+      if (value !== null) return value;
+    }
+    missing.push(names[0]!);
+    return '';
+  };
+}
+
+function readS3ForcePathStyle(): boolean {
+  const raw = envString('S3_FORCE_PATH_STYLE');
+  if (raw === null || raw === 'true') return true;
+  if (raw === 'false') return false;
+  throw new ConfigError(`S3_FORCE_PATH_STYLE must be "true" or "false", got "${raw}".`);
+}
+
+function readStorageConfig(): StorageConfig {
+  const provider = envString('STORAGE_PROVIDER') ?? 's3';
+  const prefix = envString('STORAGE_PREFIX') ?? undefined;
+  const missing: string[] = [];
+  const need = requiredEnv(missing);
+  let config: StorageConfig;
+
+  if (provider === 's3') {
+    // The `R2_*` names predate `STORAGE_PROVIDER` and keep working as a fallback.
+    config = {
+      provider,
+      endpoint: envString('S3_ENDPOINT') ?? envString('R2_ENDPOINT') ?? undefined,
+      publicEndpoint: envString('S3_PUBLIC_ENDPOINT') ?? undefined,
+      region: envString('S3_REGION') ?? undefined,
+      bucket: need('S3_BUCKET', 'R2_BUCKET'),
+      accessKeyId: need('S3_ACCESS_KEY_ID', 'R2_ACCESS_KEY_ID'),
+      secretAccessKey: need('S3_SECRET_ACCESS_KEY', 'R2_SECRET_ACCESS_KEY'),
+      forcePathStyle: readS3ForcePathStyle(),
       prefix,
-    });
-  }
-  if (p.provider === 'gcs') {
-    return createGcsStore({
-      bucket: p.bucket,
-      clientEmail: required(p.credentials.clientEmail, 'clientEmail'),
-      privateKey: required(p.credentials.privateKey, 'privateKey'),
-      projectId: p.credentials.projectId,
+    };
+  } else if (provider === 'gcs') {
+    config = {
+      provider,
+      bucket: need('GCS_BUCKET'),
+      clientEmail: need('GCS_CLIENT_EMAIL'),
+      privateKey: need('GCS_PRIVATE_KEY'),
+      projectId: envString('GCS_PROJECT_ID') ?? undefined,
       prefix,
-    });
+    };
+  } else if (provider === 'azure') {
+    config = {
+      provider,
+      container: need('AZURE_STORAGE_CONTAINER'),
+      accountName: need('AZURE_STORAGE_ACCOUNT'),
+      accountKey: need('AZURE_STORAGE_KEY'),
+      prefix,
+    };
+  } else {
+    throw new ConfigError(
+      `STORAGE_PROVIDER must be "s3", "gcs" or "azure", got "${provider}".`,
+    );
   }
-  return createAzureStore({
-    container: p.bucket,
-    accountName: required(p.credentials.accountName, 'accountName'),
-    accountKey: required(p.credentials.accountKey, 'accountKey'),
-    prefix,
-  });
-}
 
-function required(value: string | undefined, name: string): string {
-  if (!value) throw new Error(`BYOC storage credential '${name}' is missing`);
-  return value;
-}
-
-/**
- * Build an {@link ObjectStore} from a stored BYOC config row (provider + bucket/region/
- * endpoint/prefix columns + the decrypted, provider-specific creds JSON). Used by
- * {@link getArtifactStore}. Throws if the config is incomplete or the creds are malformed.
- */
-export function buildStoreFromConfig(config: OrgByocConfig): ObjectStore {
-  if (!config.storageProvider || !config.storageBucket || !config.storageCredentialsEncrypted) {
-    throw new Error('BYOC storage config is incomplete (provider/bucket/credentials)');
+  if (missing.length > 0) {
+    throw new ConfigError(
+      `Storage (STORAGE_PROVIDER=${provider}) is missing ${missing.join(', ')}.`,
+    );
   }
-  return buildStore({
-    provider: config.storageProvider,
-    bucket: config.storageBucket,
-    region: config.storageRegion,
-    endpoint: config.storageEndpoint,
-    prefix: config.storagePrefix,
-    credentials: JSON.parse(decryptSecret(config.storageCredentialsEncrypted)) as Record<string, string>,
-  });
+  return config;
 }
 
-// Resolving + building the org's store on every artifact op would be a control-DB read
-// plus a fresh SDK client each time, so cache the resolved store briefly (null = managed).
-// evictOrgArtifactStore clears it on a config change; the TTL is a self-healing backstop.
-const STORE_TTL_MS = 60_000;
-type StoreCacheEntry = { store: ObjectStore | null; at: number };
-const storeCache = new Map<string, StoreCacheEntry>();
+let cachedConfig: StorageConfig | undefined;
 
-/**
- * The store that holds `orgId`'s test artifacts: the org's own bucket when BYO-storage
- * is active, else the managed R2 store. Only becomes non-managed once an org's BYOC
- * storage config is active (Phase 4 config API), so behavior is unchanged for everyone
- * today. See plans/BYOC_PLAN.md.
- */
-export async function getArtifactStore(orgId: string): Promise<ObjectStore> {
-  const cached = storeCache.get(orgId);
-  if (cached && Date.now() - cached.at < STORE_TTL_MS) return cached.store ?? getManagedR2Store();
+/** The storage settings from env. Throws `ConfigError` when incomplete, so call it at boot. */
+export function storageConfig(): StorageConfig {
+  cachedConfig ??= readStorageConfig();
+  return cachedConfig;
+}
 
-  const config = await db.query.orgByocConfigs.findFirst({
-    where: eq(orgByocConfigs.orgId, orgId),
-  });
-  const active = config?.storageEnabled && config.storageStatus === 'active';
-  const store = active ? buildStoreFromConfig(config!) : null;
-  storeCache.set(orgId, { store, at: Date.now() });
-  return store ?? getManagedR2Store();
+let instanceStore: ObjectStore | undefined;
+
+/** The one store of this instance, built on first use (the SDK client is lazy, the config check is not). */
+export function getInstanceStore(): ObjectStore {
+  instanceStore ??= buildStore(storageConfig());
+  return instanceStore;
 }
 
 /**
- * Forget the cached store for an org so the next {@link getArtifactStore} re-reads the
- * config. Call after a BYOC storage config change (enable/disable/rotate creds).
+ * The store that holds an org's test artifacts: always the instance store. The per-org
+ * signature is left over from bring-your-own-cloud routing.
  */
-export function evictOrgArtifactStore(orgId: string): void {
-  storeCache.delete(orgId);
+export async function getArtifactStore(_orgId: string): Promise<ObjectStore> {
+  return getInstanceStore();
+}
+
+/** Allow the trace viewer and the dashboard to fetch artifacts. Best-effort, called at boot. */
+export async function ensureArtifactCors(): Promise<void> {
+  await getInstanceStore().configureCors(artifactCorsOrigins());
 }
 
 // ---------------------------------------------------------------------------
-// Managed-store convenience wrappers.
-//
-// Avatars, org logos, and billing assets are control-plane and always live in the
-// managed store, so these keep the original module-function ergonomics and are NOT
-// BYOC-routed. Artifact routes must instead resolve a per-org store via
-// getArtifactStore(orgId) and call methods on it.
+// Convenience wrappers over the instance store (avatars, org logos, feedback).
 // ---------------------------------------------------------------------------
 
 export function presignGet(
   key: string,
   opts: { expiresIn?: number; contentType?: string; disposition?: string } = {},
 ): Promise<string> {
-  return getManagedR2Store().presignGet(key, opts);
+  return getInstanceStore().presignGet(key, opts);
 }
 
 export function putObject(opts: {
@@ -181,19 +195,19 @@ export function putObject(opts: {
   body: Readable;
   contentType?: string;
 }): Promise<void> {
-  return getManagedR2Store().putObject(opts);
+  return getInstanceStore().putObject(opts);
 }
 
 export function getObject(
   key: string,
 ): Promise<{ body: Readable; contentType?: string; contentLength?: number } | null> {
-  return getManagedR2Store().getObject(key);
+  return getInstanceStore().getObject(key);
 }
 
 export function deleteObject(key: string): Promise<void> {
-  return getManagedR2Store().deleteObject(key);
+  return getInstanceStore().deleteObject(key);
 }
 
 export function deleteObjects(keys: string[]): Promise<void> {
-  return getManagedR2Store().deleteObjects(keys);
+  return getInstanceStore().deleteObjects(keys);
 }

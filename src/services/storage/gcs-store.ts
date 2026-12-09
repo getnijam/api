@@ -73,7 +73,16 @@ export function createGcsStore(config: GcsStoreConfig): ObjectStore {
     },
 
     async configureCors(origins: string[]) {
+      const [metadata] = await bucket.getMetadata();
+      const existing = metadata.cors ?? [];
+      const allowed = new Set(
+        existing
+          .filter((rule) => (rule.method ?? []).includes('GET'))
+          .flatMap((rule) => rule.origin ?? []),
+      );
+      if (allowed.has('*') || origins.every((origin) => allowed.has(origin))) return;
       await bucket.setCorsConfiguration([
+        ...existing,
         {
           origin: origins,
           method: ['GET', 'HEAD'],

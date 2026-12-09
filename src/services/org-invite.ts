@@ -5,9 +5,7 @@ import type { OrgInvitation, User } from '../db/schema/index.js';
 import { generateToken, hashToken } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
 import { sendOrgInviteEmail } from './email.js';
-import { seatUsage, billingEnforced } from './billing.js';
 import { getMembership, countAdmins, type OrgRole } from './org.js';
-import { assertOrgJoinableByUser } from './org-domains.js';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -155,14 +153,6 @@ export async function inviteToOrg(
       .returning();
     invite = updated!;
   } else {
-    // A new invite reserves a future seat, block if the plan is full
-    // (members + outstanding invites). Reissues above don't add a seat.
-    if (billingEnforced()) {
-      const seats = await seatUsage(orgId);
-      if (seats.members + seats.pending >= seats.limit) {
-        throw new HttpError(402, 'SEAT_LIMIT_REACHED');
-      }
-    }
     const [inserted] = await db
       .insert(orgInvitations)
       .values({ orgId, email, tokenHash, invitedByUserId, role, expiresAt })
@@ -248,8 +238,8 @@ export async function acceptInvite(
 
 /**
  * Accept an invitation by its id, for in-app acceptance (the user found the invite on
- * their /orgs or profile page, not via the emailed token). Same email-match + expiry +
- * seat checks as the token flow.
+ * their /orgs or profile page, not via the emailed token). Same email-match and expiry
+ * checks as the token flow.
  */
 export async function acceptInviteById(
   invitationId: string,
@@ -298,22 +288,6 @@ async function finalizeAccept(
     throw new HttpError(403, 'INVITE_EMAIL_MISMATCH');
   }
 
-  // A new member takes a seat, block if the plan is full. Re-accepting as an
-  // existing member is a no-op below and skips this check.
-  if (billingEnforced()) {
-    const alreadyMember = await db.query.orgMembers.findFirst({
-      where: and(
-        eq(orgMembers.orgId, inv.orgId),
-        eq(orgMembers.userId, user.id),
-      ),
-    });
-    if (!alreadyMember) {
-      const seats = await seatUsage(inv.orgId);
-      if (seats.members >= seats.limit)
-        throw new HttpError(402, 'SEAT_LIMIT_REACHED');
-    }
-  }
-
   await db.transaction(async (tx) => {
     // Idempotent: re-accepting (already a member) is a no-op via the unique(orgId,userId)
     // constraint, an existing member keeps their current role.
@@ -333,35 +307,28 @@ async function finalizeAccept(
   return { orgId: inv.orgId, orgName: inv.org.name };
 }
 
+/** The shared "still open" test for an invitation: not accepted, not declined, not expired. */
+function pendingInvitationWhere(email: string) {
+  return and(
+    sql`lower(${orgInvitations.email}) = ${email.toLowerCase()}`,
+    isNull(orgInvitations.acceptedAt),
+    isNull(orgInvitations.rejectedAt),
+    gt(orgInvitations.expiresAt, new Date()),
+  );
+}
+
 /**
- * Self-serve join by verified email domain. Not a silent add: the user triggers this by
- * clicking "Join". Re-validates full eligibility (Pro org + verified auto-join domain +
- * the user's own verified email on it), then materializes an `org_invitations` row
- * addressed to the user (for audit; `invitedByUserId` null marks a domain join) and
- * accepts it, reusing the same membership insert as a normal invite. Idempotent: an
- * existing member just gets their org back with no new invite row.
+ * Whether `email` holds a live invitation. With `rawToken` the invitation must be the
+ * one that token belongs to (the sign-up form, where the email is not yet proven);
+ * without it any live invitation counts (Google or GitHub sign-in, where the provider
+ * has verified the email). Used only to let invited people through `SIGNUP_DISABLED`.
  */
-export async function joinOrgByDomain(
-  orgId: string,
-  user: User,
-): Promise<{ orgId: string; orgName: string }> {
-  const org = await assertOrgJoinableByUser(orgId, user);
-
-  const existing = await getMembership(user.id, orgId);
-  if (existing) return { orgId: org.id, orgName: org.name };
-
-  const [inv] = await db
-    .insert(orgInvitations)
-    .values({
-      orgId,
-      email: user.email.toLowerCase(),
-      tokenHash: hashToken(generateToken()),
-      role: 'member',
-      invitedByUserId: null, // domain join, not invited by a person
-      expiresAt: new Date(Date.now() + INVITE_TTL_MS),
-    })
-    .returning();
-  return finalizeAccept({ ...inv!, org: { id: org.id, name: org.name } }, user);
+export async function hasPendingInvitation(email: string, rawToken?: string): Promise<boolean> {
+  const where = rawToken
+    ? and(pendingInvitationWhere(email), eq(orgInvitations.tokenHash, hashToken(rawToken)))
+    : pendingInvitationWhere(email);
+  const row = await db.query.orgInvitations.findFirst({ where, columns: { id: true } });
+  return Boolean(row);
 }
 
 export type PendingInvitation = {

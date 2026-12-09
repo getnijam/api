@@ -1,84 +1,70 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { ssoIdentities, users } from '../db/schema/index.js';
-import type { Org, OrgSsoConnection, User } from '../db/schema/index.js';
+import { orgs, orgMembers, ssoIdentities, users } from '../db/schema/index.js';
+import type { SsoIdentity, User } from '../db/schema/index.js';
+import type { SsoConfig } from '../lib/sso.js';
+import { log } from '../lib/logger.js';
 import type { OidcIdentity } from './oidc/types.js';
-import { emailDomain, verifiedDomainsFor } from './sso-config.js';
 
-/** A reason an SSO login couldn't complete (the callback maps it to a redirect). */
+/** A reason a single sign-on couldn't complete (the callback maps it to a redirect). */
 export class SsoLoginError extends Error {
-  constructor(
-    public readonly reason:
-      | 'sso_unavailable' // org not Pro / connection disabled
-      | 'no_email' // the IdP returned no usable email
-      | 'domain_not_allowed', // email domain isn't a verified domain of the org
-  ) {
+  constructor(public readonly reason: 'no_email') {
     super(reason);
     this.name = 'SsoLoginError';
   }
 }
 
 /**
- * Resolve an OIDC identity to a Nijam user for an org SSO connection. SSO is an
- * **authentication** method only: it verifies who the person is (find, link, or create
- * their Nijam account) but does **not** grant org membership. Membership comes from an
- * invitation or verified-domain auto-join (the user joins from their org picker). Keeping
- * authentication and authorization separate means a user removed from an enforcing org is
- * never locked out of Nijam as a whole.
+ * Resolve an OIDC identity to a Nijam user: find, link, or create the account, then
+ * apply auto-join.
  *
- * Trust model: the email is trusted because the org **DNS-verified its domain**, not
- * because the IdP set `email_verified` (Azure AD omits it), so we require the returned
- * email's domain to be a verified domain of the org.
+ * Trust model: the operator chose the provider, so whatever email it reports is
+ * accepted. There is no allow-list. An identity whose email matches an existing account
+ * signs in as that account, which is why the issuer must be one that only the
+ * operator's own people can sign in to (a company Okta or Entra tenant, not a shared
+ * issuer anyone can register with).
+ *
+ * This path stays open when `SIGNUP_DISABLED` is set: a first sign-in through the
+ * provider still creates the account.
  */
-export async function resolveSsoLogin(
-  conn: OrgSsoConnection,
-  org: Org,
-  identity: OidcIdentity,
-): Promise<User> {
-  // Re-check the Pro gate on every login (a Pro org that downgraded loses SSO immediately)
-  // plus the connection's own kill switch.
-  if (org.plan !== 'pro' || conn.status !== 'active') {
-    throw new SsoLoginError('sso_unavailable');
-  }
+export async function resolveSsoLogin(sso: SsoConfig, identity: OidcIdentity): Promise<User> {
   if (!identity.email) throw new SsoLoginError('no_email');
-
-  const verified = await verifiedDomainsFor(org.id);
-  if (!verified.has(emailDomain(identity.email))) {
-    throw new SsoLoginError('domain_not_allowed');
-  }
-
-  return resolveUser(conn, identity);
+  const { user, link } = await resolveUser(sso.issuerUrl, identity);
+  if (sso.autoJoinOrgId) await autoJoin(sso.autoJoinOrgId, user, link);
+  return user;
 }
 
-/** Find, link, or create the user behind this identity. No org-membership side effects. */
-async function resolveUser(conn: OrgSsoConnection, identity: OidcIdentity): Promise<User> {
-  // 1. Existing link for this connection.
-  const link = await db.query.ssoIdentities.findFirst({
-    where: and(eq(ssoIdentities.connectionId, conn.id), eq(ssoIdentities.sub, identity.sub)),
+/** Find, link, or create the user behind this identity. */
+async function resolveUser(
+  issuer: string,
+  identity: OidcIdentity,
+): Promise<{ user: User; link: SsoIdentity }> {
+  // 1. Existing link for this provider.
+  const existingLink = await db.query.ssoIdentities.findFirst({
+    where: and(eq(ssoIdentities.issuer, issuer), eq(ssoIdentities.sub, identity.sub)),
   });
-  if (link) {
-    const linked = await db.query.users.findFirst({ where: eq(users.id, link.userId) });
-    if (linked) return linked;
+  if (existingLink) {
+    const linked = await db.query.users.findFirst({ where: eq(users.id, existingLink.userId) });
+    if (linked) return { user: linked, link: existingLink };
   }
 
-  // 2. Merge into an existing account with this (domain-verified) email.
+  // 2. Merge into an existing account with this email.
   const existing = await db.query.users.findFirst({
     where: eq(users.email, identity.email),
   });
   if (existing) {
-    await linkIdentity(conn.id, existing.id, identity);
+    const link = await linkIdentity(issuer, existing.id, identity);
     if (!existing.name && identity.name) {
       await db
         .update(users)
         .set({ name: identity.name, updatedAt: new Date() })
         .where(eq(users.id, existing.id));
     }
-    return existing;
+    return { user: existing, link };
   }
 
-  // 3. New user. Email is trusted (verified domain), so mark it verified; password is null
-  // (SSO-only until they set one via reset). They authenticate now, and can join the org
-  // from their picker if its domain has auto-join on.
+  // 3. New user. The provider vouches for the email, so mark it verified; password is
+  // null (single sign-on only until they set one via reset).
   const [created] = await db
     .insert(users)
     .values({
@@ -88,17 +74,51 @@ async function resolveUser(conn: OrgSsoConnection, identity: OidcIdentity): Prom
       passwordHash: null,
     })
     .returning();
-  await linkIdentity(conn.id, created!.id, identity);
-  return created!;
+  const link = await linkIdentity(issuer, created!.id, identity);
+  return { user: created!, link };
 }
 
 async function linkIdentity(
-  connectionId: string,
+  issuer: string,
   userId: string,
   identity: OidcIdentity,
-): Promise<void> {
-  await db
+): Promise<SsoIdentity> {
+  const [inserted] = await db
     .insert(ssoIdentities)
-    .values({ connectionId, userId, sub: identity.sub, email: identity.email })
-    .onConflictDoNothing({ target: [ssoIdentities.connectionId, ssoIdentities.sub] });
+    .values({ issuer, userId, sub: identity.sub, email: identity.email })
+    .onConflictDoNothing({ target: [ssoIdentities.issuer, ssoIdentities.sub] })
+    .returning();
+  if (inserted) return inserted;
+  // Lost a race with a parallel sign-in of the same identity: read the winner's row.
+  const row = await db.query.ssoIdentities.findFirst({
+    where: and(eq(ssoIdentities.issuer, issuer), eq(ssoIdentities.sub, identity.sub)),
+  });
+  return row!;
+}
+
+/**
+ * Add the person to the auto-join org as a member, once (`SSO_AUTO_JOIN_ORG_ID`). The
+ * identity row remembers the org it was last joined to, so an admin removing someone is
+ * final, and people who signed in before the variable was set are added at their next
+ * sign-in. A wrong or deleted org never blocks sign-in: it is logged and skipped.
+ */
+async function autoJoin(orgId: string, user: User, link: SsoIdentity): Promise<void> {
+  if (link.autoJoinedOrgId === orgId) return;
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId), columns: { id: true } });
+  if (!org) {
+    log.error(
+      { event: 'auth.sso.auto_join_org_missing', orgId },
+      'SSO_AUTO_JOIN_ORG_ID names an organization that does not exist, nobody is being added',
+    );
+    return;
+  }
+  await db.transaction(async (tx) => {
+    // An existing member (invited earlier, or the org's creator) keeps their role.
+    await tx.insert(orgMembers).values({ orgId, userId: user.id, role: 'member' }).onConflictDoNothing();
+    await tx
+      .update(ssoIdentities)
+      .set({ autoJoinedOrgId: orgId })
+      .where(eq(ssoIdentities.id, link.id));
+  });
+  log.info({ event: 'auth.sso.auto_joined', orgId, userId: user.id }, 'added to the auto-join organization');
 }

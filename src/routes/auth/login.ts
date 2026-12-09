@@ -9,7 +9,7 @@ import { publicUser } from '../../lib/user.js';
 import { createSession } from '../../services/session.js';
 import { issueVerificationToken } from '../../services/verification.js';
 import { createTwoFactorChallenge } from '../../services/two-factor.js';
-import { isSsoEnforced } from '../../services/sso-config.js';
+import { isSsoEnforced } from '../../lib/sso.js';
 import type { AppEnv } from '../../lib/types.js';
 import { LoginBody, LoginResult } from './schemas.js';
 
@@ -27,7 +27,7 @@ const loginRoute = createRoute({
   responses: {
     200: { content: { 'application/json': { schema: LoginResult } }, description: 'Signed in, or a 2FA challenge to complete' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Invalid credentials or unverified email' },
-    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Organization requires SSO' },
+    403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'This instance requires single sign-on' },
   },
 });
 
@@ -35,13 +35,12 @@ export function registerLogin(app: OpenAPIHono<AppEnv>): void {
   app.openapi(loginRoute, async (c) => {
     const { email, password } = c.req.valid('json');
 
-    // If the org enforces SSO for this email's domain, password login is off-limits -
-    // they must go through the IdP. (Domain-level fact, already exposed by discovery, so
-    // returning it doesn't leak account existence.)
-    if (await isSsoEnforced(email)) {
+    // With `SSO_ENFORCED` the instance has no password sign-in at all. An instance-level
+    // fact (also in `GET /v1/instance`), so returning it leaks nothing about the account.
+    if (isSsoEnforced()) {
       c.get('log').info(
         { event: 'auth.login.blocked', method: 'password', reason: 'sso_enforced' },
-        'login blocked, organization requires SSO',
+        'login blocked, this instance requires SSO',
       );
       return c.json(apiError('SSO_ENFORCED'), 403);
     }

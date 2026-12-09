@@ -36,7 +36,7 @@ export function registerGithubCallback(app: OpenAPIHono<AppEnv>): void {
       await assertOrgAdmin(userId, orgId); // 403/404 → caught below as a failed connect
       if (!installationId) return back('error=denied');
 
-      // Anti cross-tenant hijack: the signed state only proves the flow started for
+      // Anti cross-org hijack: the signed state only proves the flow started for
       // THIS org, not that this org owns `installation_id` (it's a guessable integer
       // and the app JWT can read any of our installations). Refuse to link an
       // installation already claimed by a different org. NOTE: this doesn't fully
@@ -77,8 +77,7 @@ export function registerGithubCallback(app: OpenAPIHono<AppEnv>): void {
           },
         });
 
-      // Claim the installation id in the control-side ownership index (anti-hijack; the
-      // installation row itself lives in the org's data DB under BYOC).
+      // Claim the installation id in the ownership index (anti-hijack).
       await recordInstallationOwner(installationId, orgId);
 
       c.get('log').info(

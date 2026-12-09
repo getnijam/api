@@ -1,19 +1,17 @@
 name: DB migrate
 
-# Applies pending Drizzle migrations to the production (Neon) database.
-# Runs on pushes to main that change the migrations (or this workflow), and
-# on demand via "Run workflow".
+# Applies pending Drizzle migrations to a database, on demand ("Run workflow").
 #
-# Required repo secret: DATABASE_URL, the production Neon connection string
-# (Settings → Secrets and variables → Actions). drizzle-kit reads it from the
-# environment (drizzle.config.ts falls back to process.env when no .env exists).
+# The API applies its own migrations on every production boot (src/db/migrate.ts),
+# so a deploy needs nothing from this workflow. It used to run on every push to main;
+# that trigger is gone because it raced the boot-time run on the same database. Keep
+# it for the cases where you want a migration applied before a deploy, or the instance
+# runs with MIGRATE_ON_BOOT=false.
+#
+# Required repo secret: DATABASE_URL, the connection string of the database to migrate
+# (Settings, Secrets and variables, Actions). drizzle-kit reads it from the environment
+# (drizzle.config.ts falls back to process.env when no .env exists).
 on:
-  push:
-    branches: [main]
-    paths:
-      - "src/db/migrations/**"
-      - "drizzle.config.ts"
-      - ".github/workflows/db-migrate.yml"
   workflow_dispatch:
 
 # Never run two migrations against the same DB at once; queue instead of cancel

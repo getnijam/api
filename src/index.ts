@@ -3,7 +3,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { cors } from 'hono/cors';
-import { apiReference } from '@scalar/hono-api-reference';
+import { Scalar } from '@scalar/hono-api-reference';
 import * as Sentry from '@sentry/node';
 import { apiError, HttpError } from './lib/errors.js';
 import { resolveCorsOrigin } from './lib/origins.js';
@@ -22,12 +22,27 @@ import { registerOrgRoutes } from './routes/orgs/index.js';
 import { registerProjectRoutes } from './routes/projects/index.js';
 import { registerRunRoutes } from './routes/runs/index.js';
 import { registerSecretKeyRoutes } from './routes/secret-keys/index.js';
-import { registerBillingRoutes } from './routes/billing/index.js';
+import { registerInstanceRoutes } from './routes/instance/index.js';
 import { registerIntegrationRoutes } from './routes/integrations/index.js';
 import { registerStatusRoutes } from './routes/status/index.js';
 import { registerInternalRoutes } from './routes/internal/index.js';
 import { registerFeedbackRoutes } from './routes/feedback/index.js';
 import { startStaleRunReaper } from './services/run-reaper.js';
+import { ConfigError } from './lib/env.js';
+import { runMigrations, shouldMigrateOnBoot } from './db/migrate.js';
+import { assertInstanceConfig, warnIfAutoJoinOrgMissing } from './services/instance.js';
+import { ensureArtifactCors } from './services/storage.js';
+
+// Configuration is read once, before anything listens. A bad value stops the boot with
+// a message that names the variable (written straight to stderr, so it is not lost in a
+// log transport that never gets to flush).
+try {
+  assertInstanceConfig();
+} catch (err) {
+  if (!(err instanceof ConfigError)) throw err;
+  console.error(`[nijam] Invalid configuration: ${err.message}`);
+  process.exit(1);
+}
 
 const app = new OpenAPIHono<AppEnv>({
   // Turn every zod validation failure into the standard error envelope.
@@ -72,7 +87,7 @@ registerOrgRoutes(app);
 registerProjectRoutes(app);
 registerRunRoutes(app);
 registerSecretKeyRoutes(app);
-registerBillingRoutes(app);
+registerInstanceRoutes(app);
 registerIntegrationRoutes(app);
 registerInternalRoutes(app);
 registerFeedbackRoutes(app);
@@ -89,7 +104,7 @@ app.get('/favicon.svg', serveStatic({ root: './public' }));
 // Interactive, browsable API docs at /docs.
 app.get(
   '/docs',
-  apiReference({ pageTitle: 'Nijam API', favicon: '/favicon.svg', spec: { url: '/openapi.json' } }),
+  Scalar({ pageTitle: 'Nijam API', favicon: '/favicon.svg', url: '/openapi.json' }),
 );
 
 app.notFound((c) => c.json(apiError('NOT_FOUND'), 404));
@@ -114,17 +129,34 @@ app.onError((err, c) => {
   return c.json(err.toEnvelope(), err.status);
 });
 
+// Bring the schema up to date before serving (production only, see db/migrate.ts).
+if (shouldMigrateOnBoot()) await runMigrations();
+await warnIfAutoJoinOrgMissing();
+
 const port = Number(process.env.PORT ?? 8787);
 const server = serve({ fetch: app.fetch, port }, (info) => {
   log.info({ event: 'server.start', port: info.port }, `api listening on :${info.port}`);
 });
+
+// The Playwright trace viewer fetches trace bytes cross-origin, so the bucket has to
+// allow it. Best-effort and additive: it needs bucket-admin rights the runtime
+// credentials may not have, and it never removes a rule. Production only, so a local
+// dev server never touches a shared bucket's policy.
+if (process.env.NODE_ENV === 'production') {
+  ensureArtifactCors().catch((err: unknown) => {
+    log.warn(
+      { event: 'storage.cors.skipped', err },
+      'could not set the bucket CORS policy. Playwright traces open only once the bucket allows GET from https://trace.playwright.dev and the dashboard origin',
+    );
+  });
+}
 
 // Periodically mark abandoned runs (idle >1h) as 'canceled' so they don't sit on
 // "Running" forever, e.g. a sharded run whose post-matrix completion step never ran.
 startStaleRunReaper();
 
 // Close the listening socket on shutdown so the port is released immediately -
-// this lets `tsx watch` restart cleanly without EADDRINUSE, and lets Fly.io
+// this lets `tsx watch` restart cleanly without EADDRINUSE, and lets the host
 // drain connections on deploy.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {

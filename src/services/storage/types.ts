@@ -1,11 +1,10 @@
 import type { Readable } from 'node:stream';
 
 /**
- * Provider-agnostic object storage. The managed default is Cloudflare R2 (S3 API);
- * a BYOC org's artifacts may instead live in AWS S3 / any S3-compatible endpoint,
- * Google Cloud Storage, or Azure Blob, each implementing this interface. Artifact
- * routes resolve a store via `getArtifactStore(orgId)`; avatars/org-logos always use
- * the managed store. See plans/BYOC_PLAN.md.
+ * Provider-agnostic object storage. An instance uses one store, chosen with
+ * `STORAGE_PROVIDER`: the S3 API (AWS S3, Cloudflare R2, MinIO), Google Cloud Storage,
+ * or Azure Blob. Test artifacts, avatars, org logos and feedback screenshots all live
+ * in it. See `services/storage.ts`.
  */
 export interface ObjectStore {
   /** Stream a body to storage; implementations handle multipart so memory stays O(1). */
@@ -32,10 +31,11 @@ export interface ObjectStore {
   deleteObjects(keys: string[]): Promise<void>;
 
   /**
-   * Allow the given browser origins to fetch objects cross-origin (GET/HEAD). The Playwright
-   * trace viewer reads trace bytes via `fetch()`, which is CORS-enforced, so a BYOC bucket
-   * needs this policy for traces to open. Requires bucket-admin credentials (a level above the
-   * object read/write used at runtime); callers treat it as best-effort.
+   * Make sure the given browser origins may fetch objects cross-origin (GET/HEAD). The
+   * Playwright trace viewer reads trace bytes via `fetch()`, which is CORS-enforced, so
+   * traces do not open without it. Additive: existing rules are kept and nothing is
+   * written when the origins are already allowed. Needs bucket-admin credentials (a
+   * level above the object read/write used at runtime); callers treat it as best-effort.
    */
   configureCors(origins: string[]): Promise<void>;
 }

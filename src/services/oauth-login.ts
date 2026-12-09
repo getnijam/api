@@ -3,11 +3,13 @@ import { db } from '../db/client.js';
 import { oauthAccounts, users } from '../db/schema/index.js';
 import type { User } from '../db/schema/index.js';
 import type { OAuthIdentity } from './oauth/types.js';
-import { isSsoEnforced } from './sso-config.js';
+import { isSsoEnforced } from '../lib/sso.js';
+import { isSignupOpen } from '../lib/limits.js';
+import { hasPendingInvitation } from './org-invite.js';
 
 /** A reason the OAuth login couldn't complete (the callback maps it to a redirect). */
 export class OAuthLoginError extends Error {
-  constructor(public readonly reason: 'unverified_email' | 'sso_enforced') {
+  constructor(public readonly reason: 'unverified_email' | 'sso_enforced' | 'signup_disabled') {
     super(reason);
     this.name = 'OAuthLoginError';
   }
@@ -63,17 +65,16 @@ export async function linkProviderToUser(userId: string, identity: OAuthIdentity
  * 1. Already-linked provider account → that user (works even if the provider later
  *    hides the email, e.g. GitHub private email).
  * 2. Else a user with the same email exists → link this provider to it (account merge).
- * 3. Else create a new user.
+ * 3. Else create a new user, unless sign-up is turned off and the email holds no
+ *    invitation (`SIGNUP_DISABLED`): then "Continue with Google" must not be a sign-up
+ *    form under another name.
  *
  * Linking (2) or creating (3) requires a provider-**verified** email, this is what
  * stops someone from claiming an existing account via an unverified social email.
  */
 export async function resolveOAuthLogin(identity: OAuthIdentity): Promise<User> {
-  // SSO-enforced orgs block social login for their verified domains, the user must go
-  // through the IdP. Checked on the provider email (the common case).
-  if (identity.email && (await isSsoEnforced(identity.email))) {
-    throw new OAuthLoginError('sso_enforced');
-  }
+  // With `SSO_ENFORCED` social sign-in is off for everyone.
+  if (isSsoEnforced()) throw new OAuthLoginError('sso_enforced');
 
   // 1. Existing link.
   const link = await db.query.oauthAccounts.findFirst({
@@ -84,12 +85,7 @@ export async function resolveOAuthLogin(identity: OAuthIdentity): Promise<User> 
   });
   if (link) {
     const user = await db.query.users.findFirst({ where: eq(users.id, link.userId) });
-    // Re-check on the account email too: a provider that hides its email (e.g. GitHub
-    // private) wouldn't match above, but the linked account may still be enforced.
-    if (user) {
-      if (await isSsoEnforced(user.email)) throw new OAuthLoginError('sso_enforced');
-      return user;
-    }
+    if (user) return user;
   }
 
   // Linking to / creating an account is only safe with a provider-verified email.
@@ -111,7 +107,11 @@ export async function resolveOAuthLogin(identity: OAuthIdentity): Promise<User> 
     return existing;
   }
 
-  // 3. New user, the provider already verified the email, so mark it verified.
+  // 3. New user. With sign-up turned off only an invited email gets an account here.
+  if (!(await isSignupOpen()) && !(await hasPendingInvitation(identity.email))) {
+    throw new OAuthLoginError('signup_disabled');
+  }
+  // The provider already verified the email, so mark it verified.
   const [created] = await db
     .insert(users)
     .values({

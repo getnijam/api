@@ -1,4 +1,5 @@
 import { HttpError } from '../lib/errors.js';
+import { secretEncryptionKey } from '../lib/crypto.js';
 
 // Slack Web API client built on global `fetch`, no SDK dependency (the API stays
 // lean, mirroring the reporter's zero-dep ethos). Importing this module has no
@@ -20,14 +21,14 @@ export interface SlackConfig {
 
 /**
  * Lazily resolve Slack app config. Throws 503 `SLACK_NOT_CONFIGURED` when unset,
- * so the whole feature is inert (and local dev unaffected) until the founder adds
- * the env, mirrors `getPolar()` in services/polar.ts. We also require the token
- * encryption key here since a connection is useless without it.
+ * so the whole feature is inert (and local dev unaffected) until the operator adds
+ * the env. We also require the token encryption key here since a connection is
+ * useless without it.
  */
 export function getSlackConfig(): SlackConfig {
   const clientId = process.env.SLACK_CLIENT_ID;
   const clientSecret = process.env.SLACK_CLIENT_SECRET;
-  if (!clientId || !clientSecret || !process.env.SLACK_TOKEN_ENCRYPTION_KEY) {
+  if (!clientId || !clientSecret || !secretEncryptionKey()) {
     throw new HttpError(503, 'SLACK_NOT_CONFIGURED');
   }
   const apiBase = (process.env.API_PUBLIC_URL ?? 'http://localhost:8787').replace(/\/+$/, '');
@@ -37,9 +38,7 @@ export function getSlackConfig(): SlackConfig {
 /** Whether the Slack feature is configured at all (cheap, no throw), for status surfaces. */
 export function slackConfigured(): boolean {
   return Boolean(
-    process.env.SLACK_CLIENT_ID &&
-      process.env.SLACK_CLIENT_SECRET &&
-      process.env.SLACK_TOKEN_ENCRYPTION_KEY,
+    process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET && secretEncryptionKey(),
   );
 }
 

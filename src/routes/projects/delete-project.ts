@@ -32,8 +32,8 @@ const deleteProjectRoute = createRoute({
 export function registerDeleteProject(app: OpenAPIHono<AppEnv>): void {
   app.openapi(deleteProjectRoute, async (c) => {
     const { id } = c.req.valid('param');
-    // Resolve the owning org from the control-side routing stub (the project row itself
-    // lives in the org's data DB under BYOC). Missing stub → 404 (anti-enumeration).
+    // Resolve the owning org from the routing stub (project_locations). Missing stub →
+    // 404 (anti-enumeration).
     const orgId = await resolveOrgForProject(id);
     if (!orgId) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     const member = await getMembership(c.get('user').id, orgId);

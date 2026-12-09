@@ -19,10 +19,10 @@ import type { TestExecution } from '../db/schema/index.js';
 // Usage:
 //   npx tsx src/scripts/seed-retry-run.ts [projectId]
 // With no projectId it targets the first project of the first org the seed user
-// (SEED_USER_EMAIL, default akhil.pab@gmail.com) belongs to, creating a demo project
-// if that org has none.
+// (SEED_USER_EMAIL, the address of an account on this instance) belongs to, creating a
+// demo project if that org has none.
 
-const seedEmail = (process.env.SEED_USER_EMAIL ?? 'akhil.pab@gmail.com').toLowerCase();
+const seedEmail = (process.env.SEED_USER_EMAIL ?? '').trim().toLowerCase();
 const projectIdArg = process.argv[2];
 
 async function resolveProject(): Promise<{ id: string; orgId: string; name: string }> {
@@ -35,6 +35,10 @@ async function resolveProject(): Promise<{ id: string; orgId: string; name: stri
     return { id: p.id, orgId: p.orgId, name: p.name };
   }
 
+  if (!seedEmail) {
+    console.error('Set SEED_USER_EMAIL to the address of an account on this instance, or pass a projectId.');
+    process.exit(1);
+  }
   const user = await db.query.users.findFirst({ where: eq(users.email, seedEmail) });
   if (!user) {
     console.error(`No user ${seedEmail}. Pass a projectId: npx tsx src/scripts/seed-retry-run.ts <projectId>`);
@@ -109,7 +113,7 @@ const shared = {
   environment: 'staging',
   commitSha,
   branch: 'main',
-  authorEmail: seedEmail,
+  authorEmail: seedEmail || 'dev@example.com',
   authorName: 'Seed Bot',
   // Who triggered the CI run (distinct from the commit author above); here a bot,
   // to show the "triggered by" attribution and its tooltip.

@@ -41,13 +41,13 @@ const PLAN: Plan[] = [
   // chromium shard 4
   { file: 'e2e/settings/profile.spec.ts', project: 'chromium', shardIndex: 4, tests: 2, durationSec: 38, outcome: 'passed' },
   { file: 'e2e/settings/security.spec.ts', project: 'chromium', shardIndex: 4, tests: 2, durationSec: 66, outcome: 'passed' },
-  { file: 'e2e/billing/checkout.spec.ts', project: 'chromium', shardIndex: 4, tests: 1, durationSec: 121, outcome: 'flaky' },
+  { file: 'e2e/checkout/checkout.spec.ts', project: 'chromium', shardIndex: 4, tests: 1, durationSec: 121, outcome: 'flaky' },
   // firefox shard 1
   { file: 'e2e/auth/login.spec.ts', project: 'firefox', shardIndex: 1, tests: 2, durationSec: 58, outcome: 'passed' },
   { file: 'e2e/vault/upload.spec.ts', project: 'firefox', shardIndex: 1, tests: 2, durationSec: 74, outcome: 'passed' },
   // firefox shard 2
   { file: 'e2e/dashboard/overview.spec.ts', project: 'firefox', shardIndex: 2, tests: 2, durationSec: 63, outcome: 'failed' },
-  { file: 'e2e/billing/checkout.spec.ts', project: 'firefox', shardIndex: 2, tests: 1, durationSec: 47, outcome: 'passed' },
+  { file: 'e2e/checkout/checkout.spec.ts', project: 'firefox', shardIndex: 2, tests: 1, durationSec: 47, outcome: 'passed' },
 ];
 
 const GAP_SEC = 3; // small idle gap between files on a lane
@@ -114,8 +114,8 @@ async function main() {
     shardsReported: Array.from({ length: shardTotal }, (_, i) => i + 1),
     commitSha: randomUUID().replace(/-/g, '').slice(0, 40),
     branch: 'seed/timeline-demo',
-    authorEmail: 'akhil.pab@gmail.com',
-    authorName: 'Akhil',
+    authorEmail: 'dev@example.com',
+    authorName: 'Seed Script',
     ciProvider: 'github',
     startedAt: runStart,
     finishedAt,

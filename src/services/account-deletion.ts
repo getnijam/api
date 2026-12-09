@@ -51,8 +51,7 @@ export async function assessDeletion(userId: string): Promise<DeletionAssessment
     .where(inArray(orgMembers.orgId, orgIds))
     .groupBy(orgMembers.orgId);
 
-  // Projects can live in per-org tenant DBs under BYOC, so count each org through its
-  // data DB rather than one grouped control-DB query (projectCount is display-only).
+  // Count each org's projects through its data handle (projectCount is display-only).
   const projectMap = new Map<string, number>();
   for (const orgId of orgIds) projectMap.set(orgId, await countOrgProjects(orgId));
 

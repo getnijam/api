@@ -5,7 +5,7 @@ import { db } from '../db/client.js';
 import { feedback, orgs } from '../db/schema/index.js';
 import type { Feedback, FeedbackContext, FeedbackKind } from '../db/schema/index.js';
 import type { User } from '../db/schema/index.js';
-import { SUPPORT_EMAIL } from '../lib/constants.js';
+import { envString } from '../lib/env.js';
 import { putObject, presignGet } from './storage.js';
 import { sendFeedbackNotificationEmail } from './email.js';
 import { log } from '../lib/logger.js';
@@ -35,7 +35,7 @@ export interface CreateFeedbackInput {
   userAgent?: string | null;
 }
 
-/** Managed-R2 key for a note's screenshot. Control-plane asset, never BYOC-routed. */
+/** Object key for a note's screenshot, in the instance store. */
 function screenshotKey(feedbackId: string): string {
   return `feedback/${feedbackId}.webp`;
 }
@@ -180,12 +180,9 @@ async function emailFounder(
   orgName: string | null,
   screenshotUrl: string | null,
 ): Promise<void> {
-  // Unset falls back to SUPPORT_EMAIL, defaulted in code rather than left to
-  // configuration (as EMAIL_FROM is) so the channel works in every environment with no
-  // deploy setting. Set it explicitly to an empty string to turn the email off, which
-  // is what you want locally, where every test submission would otherwise mail support.
-  const configured = process.env.FEEDBACK_NOTIFY_EMAIL;
-  const to = configured === undefined ? SUPPORT_EMAIL : configured.trim();
+  // Sent only when FEEDBACK_NOTIFY_EMAIL names a recipient. There is no default: an
+  // instance someone else runs must never mail its users' feedback to nijam.dev.
+  const to = envString('FEEDBACK_NOTIFY_EMAIL');
   if (!to) return;
 
   await sendFeedbackNotificationEmail(to, {

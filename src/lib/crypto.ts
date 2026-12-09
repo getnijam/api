@@ -16,8 +16,18 @@ export function hashToken(raw: string): string {
 // the legacy SLACK_TOKEN_ENCRYPTION_KEY (32 bytes, base64), both decode to the same
 // key, so existing Slack blobs keep working. Read lazily so importing this module has
 // no env side effects and the server boots without it.
-function encryptionKey(): Buffer {
+/**
+ * The raw `SECRET_ENCRYPTION_KEY` (or the older `SLACK_TOKEN_ENCRYPTION_KEY`), or null
+ * when neither is set. The one place the two names are read, so every feature that
+ * needs the key accepts both.
+ */
+export function secretEncryptionKey(): string | null {
   const raw = process.env.SECRET_ENCRYPTION_KEY ?? process.env.SLACK_TOKEN_ENCRYPTION_KEY;
+  return raw && raw.trim() !== '' ? raw : null;
+}
+
+function encryptionKey(): Buffer {
+  const raw = secretEncryptionKey();
   if (!raw) throw new Error('SECRET_ENCRYPTION_KEY (or SLACK_TOKEN_ENCRYPTION_KEY) is not set');
   const key = Buffer.from(raw, 'base64');
   if (key.length !== 32) {
@@ -30,6 +40,11 @@ function encryptionKey(): Buffer {
  * Encrypt a secret for storage. Returns `iv:tag:ciphertext` (all base64). Pairs
  * with {@link decryptSecret}. Never log the plaintext or the returned blob.
  */
+/** Throws when the encryption key is missing or malformed. For boot-time checks. */
+export function assertEncryptionKey(): void {
+  encryptionKey();
+}
+
 export function encryptSecret(plain: string): string {
   const iv = randomBytes(12); // 96-bit nonce (GCM standard)
   const cipher = createCipheriv('aes-256-gcm', encryptionKey(), iv);

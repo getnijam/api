@@ -32,8 +32,8 @@ const getRunRoute = createRoute({
 export function registerGetRun(app: OpenAPIHono<AppEnv>): void {
   app.openapi(getRunRoute, async (c) => {
     const { id } = c.req.valid('param');
-    // Flat run route: resolve the owning org (control) before touching run data,
-    // so we open the right tenant DB under BYOC. Missing → 404 (anti-enumeration).
+    // Flat run route: resolve the owning org before touching run data. Missing → 404
+    // (anti-enumeration).
     const orgId = await resolveOrgForRun(id);
     if (!orgId) return c.json(apiError('RUN_NOT_FOUND'), 404);
     const dataDb = await getDataDb(orgId);

@@ -11,8 +11,6 @@ import { safeNext } from './oauth-state.js';
 const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes to complete the consent dance
 
 export interface SsoState {
-  /** The org SSO connection this flow belongs to. */
-  connectionId: string;
   /** Same-origin relative path to land on afterwards (validated by safeNext). */
   next: string;
   /** PKCE code_verifier, replayed at the token exchange. Kept secret via encryption. */
@@ -35,7 +33,6 @@ export function createPkce(): Pkce {
 export function signSsoState(state: SsoState): string {
   return encryptSecret(
     JSON.stringify({
-      c: state.connectionId,
       n: safeNext(state.next),
       v: state.verifier,
       j: randomUUID(),
@@ -47,13 +44,12 @@ export function signSsoState(state: SsoState): string {
 /** Decrypt + validate a `state` returned by the IdP. Throws on tamper/expiry. */
 export function verifySsoState(raw: string): SsoState {
   const decoded = JSON.parse(decryptSecret(raw)) as {
-    c?: string;
     n?: string;
     v?: string;
     e?: number;
   };
-  if (!decoded.c || !decoded.v || !decoded.e || decoded.e < Date.now()) {
+  if (!decoded.v || !decoded.e || decoded.e < Date.now()) {
     throw new Error('sso state invalid or expired');
   }
-  return { connectionId: decoded.c, next: safeNext(decoded.n), verifier: decoded.v };
+  return { next: safeNext(decoded.n), verifier: decoded.v };
 }

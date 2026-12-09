@@ -22,7 +22,6 @@ const createInvitationRoute = createRoute({
   responses: {
     201: { content: { 'application/json': { schema: InvitationSummary } }, description: 'Invitation sent' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
-    402: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Free plan seat limit reached' },
     403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not an admin' },
     404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
     409: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Already a member' },

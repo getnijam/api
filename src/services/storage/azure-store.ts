@@ -8,7 +8,7 @@ import type { Readable } from 'node:stream';
 import type { ObjectStore } from './types.js';
 
 export type AzureStoreConfig = {
-  // The blob container (BYOC's `storage_bucket` column holds this for Azure).
+  // The blob container (`AZURE_STORAGE_CONTAINER`).
   container: string;
   accountName: string;
   accountKey: string;
@@ -96,10 +96,18 @@ export function createAzureStore(config: AzureStoreConfig): ObjectStore {
     },
 
     async configureCors(origins: string[]) {
-      // Azure CORS is set on the blob SERVICE, not the container. Preserve other service
-      // properties (logging, metrics) by reading first and replacing only the cors rules.
+      // Azure CORS is set on the blob SERVICE, not the container. Read first so the
+      // other service properties (logging, metrics) and existing rules are preserved.
       const props = await service.getProperties();
+      const existing = props.cors ?? [];
+      const allowed = new Set(
+        existing
+          .filter((rule) => rule.allowedMethods.split(',').includes('GET'))
+          .flatMap((rule) => rule.allowedOrigins.split(',')),
+      );
+      if (allowed.has('*') || origins.every((origin) => allowed.has(origin))) return;
       props.cors = [
+        ...existing,
         {
           allowedOrigins: origins.join(','),
           allowedMethods: 'GET,HEAD',

@@ -2,16 +2,9 @@ import { pgTable, text, timestamp, uuid, boolean } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { orgs } from './orgs.js';
 
-// Bring Your Own Cloud: a paying org may store its testing operations (projects,
-// runs, artifacts) in its own Postgres + object storage. One row per org. The DB
-// and storage subsystems are configured independently: either can be enabled while
-// the other falls back to the managed default. This row lives in the CONTROL DB
-// (never the tenant DB): it holds the DSN we route with, so it must bootstrap
-// routing, not sit behind it. See plans/BYOC_PLAN.md.
-//
-// Secrets (`db_dsn_encrypted`, `storage_credentials_encrypted`) are AES-256-GCM at
-// rest via lib/crypto encryptSecret; response serializers NEVER return them (mirrors
-// the Slack bot-token rule).
+// Legacy: per-org database and storage settings from the removed bring-your-own-cloud
+// feature. No longer read or written. An instance has one database and one object store,
+// both from env. The table is dropped in a later cleanup migration.
 export const orgByocConfigs = pgTable('org_byoc_configs', {
   id: uuid('id').primaryKey().defaultRandom(),
   orgId: uuid('org_id')

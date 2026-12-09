@@ -1,17 +1,13 @@
-import { createHash } from 'node:crypto';
 import { createRoute, z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { db } from '../../db/client.js';
 import { getDataDb } from '../../db/data-db.js';
-import { orgs, runs, testExecutions } from '../../db/schema/index.js';
+import { runs, testExecutions } from '../../db/schema/index.js';
 import { apiError, ApiErrorSchema } from '../../lib/errors.js';
 import { requireIngestKey } from '../../middleware/require-ingest-key.js';
 import { keyAllowsProject } from '../../services/secret-keys.js';
-import { checkTestCap, recordUsage, billingEnforced } from '../../services/billing.js';
-import { billingConfigured, ingestUsage } from '../../services/polar.js';
-import { isByocActive } from '../../services/byoc.js';
-import { creditUnitsFor, toCredits } from '../../lib/credits.js';
+import { checkTestLimit, recordUsage } from '../../services/usage.js';
+import { maxTestsPerMonth } from '../../lib/limits.js';
 import type { AppEnv } from '../../lib/types.js';
 import { CreateExecutionsBody, OkResponse } from './schemas.js';
 
@@ -29,7 +25,7 @@ const createExecutionsRoute = createRoute({
   responses: {
     200: { content: { 'application/json': { schema: OkResponse } }, description: 'OK' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Invalid or missing API key' },
-    402: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Free plan test limit reached' },
+    402: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Monthly test limit reached for this organization' },
     404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Run not found' },
   },
 });
@@ -40,8 +36,6 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
     const { executions, shardIndex } = c.req.valid('json');
     const key = c.get('secretKey');
 
-    // Run/execution data lives in the org's data DB (control today); billing lookups
-    // (orgs/usage) stay on the control db.
     const dataDb = await getDataDb(key.orgId);
     const run = await dataDb.query.runs.findFirst({
       where: eq(runs.id, runId),
@@ -54,12 +48,24 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
 
     let ingestedCount = 0;
     if (executions.length > 0) {
-      // Plan enforcement: a Free org that's already at its monthly test limit
-      // pauses ingestion (the batch that *crosses* the limit is allowed through,
-      // so runs aren't half-stored; the next one is blocked). Pro is uncapped.
-      if (billingEnforced()) {
-        const cap = await checkTestCap(run.project.orgId);
-        if (cap.over) return c.json(apiError('USAGE_LIMIT_REACHED'), 402);
+      // Instance limit (`MAX_TESTS_PER_MONTH`): an org already at its monthly limit stops
+      // recording. The batch that *crosses* the limit is stored in full, so a run is never
+      // cut mid-batch; the next one is refused. With no limit set nothing is checked.
+      if (maxTestsPerMonth() !== null) {
+        const usage = await checkTestLimit(run.project.orgId);
+        if (usage.over) {
+          // The reporters read `details` to say when reporting resumes.
+          return c.json(
+            apiError('USAGE_LIMIT_REACHED', {
+              details: {
+                limit: usage.limit,
+                tests: usage.tests,
+                resetsAt: usage.resetsAt.toISOString(),
+              },
+            }),
+            402,
+          );
+        }
       }
 
       // Client-provided ids are the PK; onConflictDoNothing makes a retried
@@ -89,29 +95,9 @@ export function registerCreateExecutions(app: OpenAPIHono<AppEnv>): void {
         .returning({ id: testExecutions.id });
       ingestedCount = inserted.length;
 
-      // Bill only newly-stored rows, so retried batches don't double-count. Credits
-      // are framework-weighted: a Playwright test = 1 credit, a pytest/Vitest test =
-      // 0.01 credit (tracked internally as centicredits via creditUnitsFor).
-      const creditUnits = creditUnitsFor(run.project.testFramework, inserted.length);
-      await recordUsage(run.project.orgId, { tests: inserted.length, creditUnits });
-
-      // Pro orgs: meter usage to Polar (overage billed in arrears). Free orgs aren't Polar
-      // customers, so skip. BYOC orgs keep their data in their own cloud, so metering is
-      // waived, they pay the flat Pro base. Soft-fail inside `ingestUsage`. The deterministic
-      // externalId (hash of the stored ids) lets Polar dedupe a retried push; a re-sent batch
-      // stores 0 new rows here, so it never reaches this.
-      if (inserted.length > 0 && billingConfigured()) {
-        const org = await db.query.orgs.findFirst({
-          where: eq(orgs.id, run.project.orgId),
-          columns: { plan: true },
-        });
-        if (org?.plan === 'pro' && !(await isByocActive(run.project.orgId))) {
-          const externalId = createHash('sha256')
-            .update(inserted.map((r) => r.id).sort().join(','))
-            .digest('hex');
-          await ingestUsage(run.project.orgId, toCredits(creditUnits), externalId);
-        }
-      }
+      // Count only newly stored rows, so a retried batch is not counted twice. One stored
+      // execution is one test, whatever the framework.
+      await recordUsage(run.project.orgId, inserted.length);
     }
 
     // Record activity (keeps the run "fresh" so the stale-run reaper leaves it alone)

@@ -35,8 +35,7 @@ export function registerUpdateProjectSlack(app: OpenAPIHono<AppEnv>): void {
     const body = c.req.valid('json');
 
     // Anti-enumeration: non-members get the project's own 404; members who aren't
-    // admins get 403. Org resolves from the control-side routing stub (the project row
-    // lives in the org's data DB under BYOC).
+    // admins get 403. Org resolves from the routing stub (project_locations).
     const orgId = await resolveOrgForProject(projectId);
     if (!orgId) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     const member = await getMembership(c.get('user').id, orgId);

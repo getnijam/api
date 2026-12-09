@@ -4,9 +4,8 @@ import { slackIntegrations, projectSlackSettings } from '../db/schema/index.js';
 import type { SlackIntegration, ProjectSlackSetting } from '../db/schema/index.js';
 import { decryptSecret } from '../lib/crypto.js';
 
-// Slack integration + per-project settings are testing-operations data (they live in
-// the org's data DB, the tenant DB under BYOC). Each helper resolves the org's data DB
-// internally so callers (dispatch + integration routes) stay unchanged. See plans/BYOC_PLAN.md.
+// Slack integration + per-project settings. Each helper resolves the org's data handle
+// internally, so callers (dispatch + integration routes) only pass the org.
 
 /** The org's Slack connection row, or null when not connected. */
 export async function getOrgIntegration(orgId: string): Promise<SlackIntegration | null> {

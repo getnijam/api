@@ -14,8 +14,8 @@ const SIGNED_URL_TTL = 15 * 60; // 15 minutes
 
 const getArtifactUrlRoute = createRoute({
   method: 'get',
-  // Nested under the run so a bare attachment id (which carries no org anchor) can be
-  // routed to the owning org's data DB under BYOC (via run_locations). See plans/BYOC_PLAN.md.
+  // Nested under the run so a bare attachment id (which carries no org anchor) resolves
+  // to its owning org through the run (run_locations).
   path: '/v1/runs/{runId}/attachments/{attachmentId}/url',
   operationId: 'getArtifactUrl',
   tags: ['runs'],
@@ -35,7 +35,7 @@ export function registerGetArtifactUrl(app: OpenAPIHono<AppEnv>): void {
   app.openapi(getArtifactUrlRoute, async (c) => {
     const { runId, attachmentId } = c.req.valid('param');
 
-    // Resolve the run's owning org (control) before opening the data DB under BYOC.
+    // Resolve the run's owning org before reading any run data.
     const orgId = await resolveOrgForRun(runId);
     if (!orgId) return c.json(apiError('ARTIFACT_NOT_FOUND'), 404);
     const dataDb = await getDataDb(orgId);

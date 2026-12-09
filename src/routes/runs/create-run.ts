@@ -30,8 +30,8 @@ export function registerCreateRun(app: OpenAPIHono<AppEnv>): void {
     const body = c.req.valid('json');
     const key = c.get('secretKey');
 
-    // Projects + run data live in the org's data DB (the tenant DB under BYOC); the key
-    // gives us the org, so resolve the data DB first and read/write everything through it.
+    // The key gives us the org. Project and run data are read and written through the
+    // org's data handle.
     const dataDb = await getDataDb(key.orgId);
 
     const project = await dataDb.query.projects.findFirst({ where: eq(projects.id, body.projectId) });

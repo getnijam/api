@@ -1,68 +1,20 @@
 import { eq } from 'drizzle-orm';
 import { db } from './client.js';
 import type { Db } from './client.js';
-import { orgByocConfigs, projectLocations, runLocations } from './schema/index.js';
-import { decryptSecret } from '../lib/crypto.js';
-import { getTenantDb } from './tenant/pool.js';
+import { projectLocations, runLocations } from './schema/index.js';
 
 /**
- * The data-plane routing seam for BYOC (see plans/BYOC_PLAN.md).
- *
- * Every handler that reads or writes a customer's testing operations (projects, runs,
- * executions, attachments, spec sources, integration settings) resolves its org first,
- * then queries the DB returned by {@link getDataDb} instead of the imported control `db`.
- * Auth, identity, billing, secret keys, and the BYOC config itself stay on `db`.
- *
- * An org with BYO-DB active has its testing-operations data in its own Postgres; every
- * other org keeps it in the shared control DB. The org for a request comes from
- * `secretKey.orgId` (ingest / read key), the accessed project's `.orgId`, or the
- * control-side routing stubs via {@link resolveOrgForProject} / {@link resolveOrgForRun}.
+ * The database that holds an org's projects, runs and executions. There is one
+ * database per instance, so this is always the instance `db`. The per-org signature is
+ * left over from bring-your-own-cloud routing and goes away when the call sites are
+ * pointed at `db` directly.
  */
-
-// Resolving the org's data DSN on every request would be a control-DB read per call, so
-// cache the resolution briefly. Explicit eviction (evictOrgDataDb) handles config changes;
-// the TTL is a backstop so a stale entry self-heals within a minute.
-const CONFIG_TTL_MS = 60_000;
-type DsnCacheEntry = { dsn: string | null; at: number };
-const dsnCache = new Map<string, DsnCacheEntry>();
-
-/** Resolve (and cache) the org's tenant data DSN, or null when it uses the control DB. */
-async function resolveDataDsn(orgId: string): Promise<string | null> {
-  const cached = dsnCache.get(orgId);
-  if (cached && Date.now() - cached.at < CONFIG_TTL_MS) return cached.dsn;
-
-  const config = await db.query.orgByocConfigs.findFirst({
-    where: eq(orgByocConfigs.orgId, orgId),
-    columns: { dbEnabled: true, dbStatus: true, dbDsnEncrypted: true },
-  });
-  // Route to the tenant DB only once BYO-DB is fully provisioned (enabled + active +
-  // has a DSN). During setup (pending/error) the org's data still lives in the control DB.
-  const active =
-    config?.dbEnabled && config.dbStatus === 'active' && Boolean(config.dbDsnEncrypted);
-  const dsn = active ? decryptSecret(config!.dbDsnEncrypted!) : null;
-  dsnCache.set(orgId, { dsn, at: Date.now() });
-  return dsn;
+export async function getDataDb(_orgId: string): Promise<Db> {
+  return db;
 }
 
 /**
- * The database that holds `orgId`'s testing-operations data: the org's own tenant pool
- * when BYO-DB is active, else the shared control DB.
- */
-export async function getDataDb(orgId: string): Promise<Db> {
-  const dsn = await resolveDataDsn(orgId);
-  return dsn ? getTenantDb(dsn) : db;
-}
-
-/**
- * Forget the cached DSN resolution for an org so the next {@link getDataDb} re-reads the
- * config. Call after a BYOC config change (enable/disable/rotate DSN).
- */
-export function evictOrgDataDb(orgId: string): void {
-  dsnCache.delete(orgId);
-}
-
-/**
- * Resolve the owning org for a project id, or null if unknown, via the control-side
+ * Resolve the owning org for a project id, or null if unknown, via the
  * `project_locations` routing stub (written on project create).
  */
 export async function resolveOrgForProject(projectId: string): Promise<string | null> {
@@ -74,7 +26,7 @@ export async function resolveOrgForProject(projectId: string): Promise<string | 
 }
 
 /**
- * Resolve the owning org for a run id, or null if unknown, via the control-side
+ * Resolve the owning org for a run id, or null if unknown, via the
  * `run_locations` routing stub (written on run create). Flat run routes
  * (`GET /v1/runs/:id`) route through this; ingest routes use `secretKey.orgId`.
  */
@@ -86,11 +38,11 @@ export async function resolveOrgForRun(runId: string): Promise<string | null> {
   return loc?.orgId ?? null;
 }
 
-// --- Routing-stub writers (control DB). Written on create so flat routes can resolve
-// the org; deleted on delete so the index stays lean. Idempotent (onConflictDoNothing)
-// so ingest retries are safe. See plans/BYOC_PLAN.md. ---
+// --- Routing-stub writers. Written on create so flat routes can resolve the org;
+// deleted on delete so the index stays lean. Idempotent (onConflictDoNothing) so ingest
+// retries are safe. ---
 
-/** Record a project's owning org in the control-side routing index. */
+/** Record a project's owning org in the routing index. */
 export async function recordProjectLocation(projectId: string, orgId: string): Promise<void> {
   await db.insert(projectLocations).values({ projectId, orgId }).onConflictDoNothing();
 }
