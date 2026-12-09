@@ -83,7 +83,7 @@ flowchart LR
   subgraph ops["Build & deploy"]
     compose["Docker Compose from getnijam/nijam (db, storage, api, web)"]
     gh["GitHub repos: api, web-app"]
-    gha["GitHub Actions, db-migrate (nijam.dev)"]
+    gha["GitHub Actions, image publishing"]
   end
 
   browser -->|HTTPS static| web
@@ -107,8 +107,8 @@ flowchart LR
   api -->|"commit status / merge-request note (OAuth tokens, AES-GCM at rest)"| gitlab
   compose -->|"self-hosted: runs the published images"| apitier
   compose -->|"self-hosted: runs the published images"| webtier
-  gh -->|"push main (nijam.dev)"| gha
-  gha -->|drizzle-kit migrate| pg
+  gh -->|"push main, tag v*"| gha
+  gha -->|"images on ghcr.io"| compose
   gh -->|"auto-deploy (nijam.dev)"| webtier
   gh -->|"auto-deploy (nijam.dev)"| apitier
 
