@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import type { Run } from '../../db/schema/index.js';
+import { OkResponse as SharedOkResponse } from '../orgs/member-schemas.js';
 
 // ---- Request bodies (match the reporter's payload shapes) ----
 
@@ -143,7 +144,10 @@ export const RunCreatedResponse = z
     url: z.string(),
   })
   .openapi('RunCreatedResponse');
-export const OkResponse = z.object({ ok: z.literal(true) }).openapi('OkResponse');
+// The `OkResponse` component in the spec is `{ ok: boolean }` (orgs/member-schemas.ts).
+// These routes always answer `ok: true`, so this is that component narrowed, not a second
+// schema under the same name: the spec generator keeps only the first one it sees.
+export const OkResponse = SharedOkResponse.extend({ ok: z.literal(true) });
 
 /** The run's planned suite, reported up front so the total + files show immediately. */
 export const PlanRunBody = z
@@ -501,4 +505,3 @@ export function serializeRunAttempt(run: Run): z.infer<typeof RunAttemptSummary>
     stats: disjointStats(run),
   };
 }
-

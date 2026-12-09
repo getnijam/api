@@ -29,7 +29,11 @@ const uploadLogoRoute = createRoute({
     body: {
       content: {
         'multipart/form-data': {
-          schema: z.object({ file: z.any().openapi({ type: 'string', format: 'binary' }) }),
+          // Optional on purpose: a request with no file reaches the handler, which answers
+          // with its own "No file provided." message.
+          schema: z.object({
+            file: z.any().optional().openapi({ type: 'string', format: 'binary' }),
+          }),
         },
       },
     },
