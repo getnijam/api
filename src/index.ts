@@ -33,6 +33,7 @@ import { ConfigError } from './lib/env.js';
 import { runMigrations, shouldMigrateOnBoot } from './db/migrate.js';
 import { assertInstanceConfig, warnIfAutoJoinOrgMissing } from './services/instance.js';
 import { ensureArtifactCors } from './services/storage.js';
+import { APP_VERSION } from './lib/version.js';
 
 // Configuration is read once, before anything listens. A bad value stops the boot with
 // a message that names the variable (written straight to stderr, so it is not lost in a
@@ -96,7 +97,7 @@ registerFeedbackRoutes(app);
 // OpenAPI spec, drives the frontend Hey API codegen.
 app.doc('/openapi.json', {
   openapi: '3.0.0',
-  info: { title: 'Nijam API', version: '0.1.0' },
+  info: { title: 'Nijam API', version: APP_VERSION },
 });
 
 // Brand favicon for the docs page, served straight from ./public as a static file.
