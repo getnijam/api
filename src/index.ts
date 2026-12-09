@@ -28,6 +28,7 @@ import { registerStatusRoutes } from './routes/status/index.js';
 import { registerInternalRoutes } from './routes/internal/index.js';
 import { registerFeedbackRoutes } from './routes/feedback/index.js';
 import { startStaleRunReaper } from './services/run-reaper.js';
+import { startTokenSweeper } from './services/token-sweeper.js';
 import { ConfigError } from './lib/env.js';
 import { runMigrations, shouldMigrateOnBoot } from './db/migrate.js';
 import { assertInstanceConfig, warnIfAutoJoinOrgMissing } from './services/instance.js';
@@ -154,6 +155,9 @@ if (process.env.NODE_ENV === 'production') {
 // Periodically mark abandoned runs (idle >1h) as 'canceled' so they don't sit on
 // "Running" forever, e.g. a sharded run whose post-matrix completion step never ran.
 startStaleRunReaper();
+
+// Delete sessions and one-time tokens a week after they expire, so they do not pile up.
+startTokenSweeper();
 
 // Close the listening socket on shutdown so the port is released immediately -
 // this lets `tsx watch` restart cleanly without EADDRINUSE, and lets the host
