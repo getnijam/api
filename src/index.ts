@@ -3,7 +3,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { cors } from 'hono/cors';
-import { apiReference } from '@scalar/hono-api-reference';
+import { Scalar } from '@scalar/hono-api-reference';
 import * as Sentry from '@sentry/node';
 import { apiError, HttpError } from './lib/errors.js';
 import { resolveCorsOrigin } from './lib/origins.js';
@@ -104,7 +104,7 @@ app.get('/favicon.svg', serveStatic({ root: './public' }));
 // Interactive, browsable API docs at /docs.
 app.get(
   '/docs',
-  apiReference({ pageTitle: 'Nijam API', favicon: '/favicon.svg', spec: { url: '/openapi.json' } }),
+  Scalar({ pageTitle: 'Nijam API', favicon: '/favicon.svg', url: '/openapi.json' }),
 );
 
 app.notFound((c) => c.json(apiError('NOT_FOUND'), 404));
