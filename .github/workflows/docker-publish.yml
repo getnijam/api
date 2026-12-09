@@ -5,12 +5,17 @@ name: Publish image
 #
 #   push to main      -> :edge
 #   tag v1.2.3        -> :1.2.3, :1.2, :1 and :latest
-#   pull request      -> build only, nothing is pushed
+#   pull request      -> amd64 build only, nothing is pushed; skipped when only
+#                        Markdown or LICENSE changed
 on:
   push:
     branches: [main]
     tags: ["v*"]
   pull_request:
+    # A change to docs alone cannot break the image.
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
   workflow_dispatch:
 
 concurrency:
@@ -38,7 +43,10 @@ jobs:
             exit 1
           fi
 
+      # QEMU runs the arm64 half of the build on this amd64 runner. Pull requests build
+      # amd64 only, so they skip it.
       - uses: docker/setup-qemu-action@v3
+        if: github.event_name != 'pull_request'
 
       - uses: docker/setup-buildx-action@v3
 
@@ -63,7 +71,9 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          # A pull request only has to show that the image builds, which amd64 alone does in a
+          # few minutes; the emulated arm64 half adds ten or more. main and release tags build both.
+          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
