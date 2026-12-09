@@ -29,8 +29,8 @@ const listQuarantineRoute = createRoute({
 export function registerListProjectQuarantine(app: OpenAPIHono<AppEnv>): void {
   app.openapi(listQuarantineRoute, async (c) => {
     const { projectId } = c.req.valid('param');
-    // Resolve the owning org from the control-side routing stub (the project row lives
-    // in the org's data DB under BYOC). Missing stub or non-member → 404, not 403.
+    // Resolve the owning org from the routing stub (project_locations). Missing stub or
+    // non-member → 404, not 403.
     const orgId = await resolveOrgForProject(projectId);
     if (!orgId) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     if (!(await getMembership(c.get('user').id, orgId))) {
@@ -43,9 +43,8 @@ export function registerListProjectQuarantine(app: OpenAPIHono<AppEnv>): void {
     const entries = await listQuarantine(dataDb, projectId);
     if (entries.length === 0) return c.json({ entries: [] }, 200);
 
-    // Who quarantined it lives in the CONTROL plane (`users`), while the entries live in
-    // the org's data DB, which under BYOC is a different database entirely. So this is a
-    // deliberate second query against `db`, joined in app code, never a SQL join.
+    // Who quarantined it is read with a second query against `users` and joined in app
+    // code (the entries come through the per-org data handle, the users through `db`).
     const actorIds = [...new Set(entries.map((e) => e.quarantinedByUserId).filter((id) => id !== null))];
     const actorRows = actorIds.length
       ? await db.query.users.findMany({

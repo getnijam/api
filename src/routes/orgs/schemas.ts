@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import type { Org } from '../../db/schema/index.js';
+import { isSsoAutoJoinOrg } from '../../lib/sso.js';
 
 export const OrgSummary = z
   .object({
@@ -12,7 +13,13 @@ export const OrgSummary = z
   })
   .openapi('OrgSummary');
 
-export const OrgListResponse = z.object({ orgs: z.array(OrgSummary) }).openapi('OrgListResponse');
+export const OrgListResponse = z
+  .object({
+    orgs: z.array(OrgSummary),
+    /** False when this account has created as many organizations as the instance allows. */
+    canCreate: z.boolean(),
+  })
+  .openapi('OrgListResponse');
 
 export const OrgResponse = z
   .object({
@@ -21,12 +28,12 @@ export const OrgResponse = z
     description: z.string().nullable(),
     website: z.string().nullable(),
     contactEmail: z.string().nullable(),
-    /** Pro billing contact for this org's Polar customer. Admin-only (null for members). */
-    billingEmail: z.string().nullable(),
     /** The caller's role in this org, drives admin-only UI. */
     role: z.enum(['admin', 'member']),
     hasLogo: z.boolean(),
     logoUpdatedAt: z.string().datetime().nullable(),
+    /** True when this is the org `SSO_AUTO_JOIN_ORG_ID` names: people who sign in through the provider join it. */
+    ssoAutoJoin: z.boolean(),
   })
   .openapi('OrgResponse');
 
@@ -48,16 +55,6 @@ export const UpdateOrgBody = z
   })
   .openapi('UpdateOrgBody');
 
-/** Set the org's Pro billing contact. Blank clears it (checkout then defaults to the admin's email). */
-export const UpdateBillingEmailBody = z
-  .object({ billingEmail: z.string().max(320) })
-  .openapi('UpdateBillingEmailBody');
-
-/** The org's saved Pro billing contact after an update (null once cleared). */
-export const BillingEmailResponse = z
-  .object({ billingEmail: z.string().nullable() })
-  .openapi('BillingEmailResponse');
-
 export function serializeOrg(org: Org, role: 'admin' | 'member'): z.infer<typeof OrgResponse> {
   return {
     id: org.id,
@@ -65,11 +62,10 @@ export function serializeOrg(org: Org, role: 'admin' | 'member'): z.infer<typeof
     description: org.description,
     website: org.website,
     contactEmail: org.contactEmail,
-    // Billing is admin-gated, so members never see the billing contact.
-    billingEmail: role === 'admin' ? org.billingEmail : null,
     role,
     hasLogo: org.logoObjectKey !== null,
     logoUpdatedAt: org.logoUpdatedAt ? org.logoUpdatedAt.toISOString() : null,
+    ssoAutoJoin: isSsoAutoJoinOrg(org.id),
   };
 }
 
@@ -92,33 +88,19 @@ export function blankToNull(v: string | undefined): string | null {
   return t ? t : null;
 }
 
-/** Plan, usage, and limits for an org's billing settings page. */
-export const BillingResponse = z
+/** This cycle's usage for an org, against the instance limit. */
+export const UsageResponse = z
   .object({
-    plan: z.string(), // 'free' | 'pro'
-    /** Pro org with bring-your-own-cloud active: not metered, pays the flat base. */
-    byoc: z.boolean(),
-    status: z.string().nullable(), // Polar subscription status, or null on Free
-    /** Pro billing contact for this org's Polar customer. Admin-only (null for members). */
-    billingEmail: z.string().nullable(),
-    retentionDays: z.number().int().nullable(),
-    /** `credits` is the billable unit (1 credit = 1 Playwright test = 100 pytest/Vitest
-     *  tests); `tests` is the raw count, shown as secondary info. */
-    usage: z.object({ credits: z.number(), tests: z.number().int(), seats: z.number().int() }),
-    /** `null` means unlimited (`seats` on Pro; `credits` on BYOC). */
-    limits: z.object({ credits: z.number().int().nullable(), seats: z.number().int().nullable() }),
-    /** Estimated charge for the current period, in cents (0 on Free). Null for non-admins. */
-    estimateCents: z.number().int().nullable(),
-    /** When the current usage window rolls over (next anniversary of the org's creation day). */
-    resetsAt: z.string().datetime(),
-    /** A Free org at/over its monthly credit limit (drives the usage banner). */
+    /** Test results stored this cycle. Retries and shards count. */
+    tests: z.number().int(),
+    /** `MAX_TESTS_PER_MONTH`, or null when the instance has no limit. */
+    limit: z.number().int().nullable(),
+    /** At or over the limit: new results are refused until `resetsAt`. */
     over: z.boolean(),
-    /** Whether caps actually block ingestion right now (`BILLING_ENFORCED`). */
-    enforced: z.boolean(),
+    periodStart: z.string().datetime(),
+    /** When the cycle rolls over (the next anniversary of the org's creation day). */
+    resetsAt: z.string().datetime(),
+    members: z.number().int(),
+    pendingInvites: z.number().int(),
   })
-  .openapi('BillingResponse');
-
-/** A hosted Polar URL (checkout or customer portal) for the client to redirect to. */
-export const BillingRedirectResponse = z
-  .object({ url: z.string().url() })
-  .openapi('BillingRedirectResponse');
+  .openapi('UsageResponse');

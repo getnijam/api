@@ -36,8 +36,7 @@ export function registerCreateSecretKey(app: OpenAPIHono<AppEnv>): void {
     const body = c.req.valid('json');
     await assertOrgMember(c.get('user').id, orgId); // 404 if not a member
 
-    // For a project-scoped key, the project must live in this org (in the org's data DB
-    // under BYOC). The key row itself always stays in the control DB.
+    // For a project-scoped key, the project must live in this org.
     let project: Project | null = null;
     if (body.scope === 'project') {
       const dataDb = await getDataDb(orgId);

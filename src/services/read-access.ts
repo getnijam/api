@@ -24,7 +24,7 @@ export async function findProjectForAccessor(
 ): Promise<Project | null> {
   const key = c.get('secretKey');
   if (key) {
-    // A key is org-scoped, so its data DB is the key's org (the tenant DB under BYOC).
+    // A key is org-scoped, so the data handle is the key's org.
     const dataDb = await getDataDb(key.orgId);
     const project = await dataDb.query.projects.findFirst({ where: eq(projects.id, projectId) });
     if (!project || !keyAllowsProject(key, project)) return null;

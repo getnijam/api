@@ -4,7 +4,7 @@ import { getDataDb, resolveOrgForProject } from '../db/data-db.js';
 import { orgs, orgMembers, projects } from '../db/schema/index.js';
 import type { Org, OrgMember, Project } from '../db/schema/index.js';
 import { HttpError } from '../lib/errors.js';
-import { MAX_ORGS_PER_USER } from '../lib/plans.js';
+import { maxOrgsPerUser } from '../lib/limits.js';
 
 export interface CreateOrgInput {
   name: string;
@@ -38,16 +38,6 @@ export async function assertOrgAdmin(userId: string, orgId: string): Promise<Org
   const m = await assertOrgMember(userId, orgId); // 404 if not a member
   if (m.role !== 'admin') throw new HttpError(403, 'FORBIDDEN');
   return m;
-}
-
-/**
- * Throw 402 unless the org is on Pro. SSO is a Pro-only feature; this gate is
- * **always enforced** (independent of `BILLING_ENFORCED`) and re-checked on every
- * login, not just at config time, a Pro org that downgrades loses SSO immediately.
- * Keyed purely on `plan`: a past-due/canceled org can't ingest anyway.
- */
-export function assertOrgPro(org: Org): void {
-  if (org.plan !== 'pro') throw new HttpError(402, 'SSO_REQUIRES_PRO');
 }
 
 /** How many admins an org has, used to protect against removing/demoting the last one. */
@@ -125,13 +115,13 @@ export async function leaveOrg(orgId: string, userId: string): Promise<void> {
 
 /** Number of projects in an org, gates org deletion (must be empty first). */
 export async function countOrgProjects(orgId: string): Promise<number> {
-  // Projects live in the org's data DB (the tenant DB under BYOC).
+  // Projects are read through the org's data handle.
   const dataDb = await getDataDb(orgId);
   const [row] = await dataDb.select({ n: count() }).from(projects).where(eq(projects.orgId, orgId));
   return Number(row?.n ?? 0);
 }
 
-/** Number of orgs this user has created, the per-user creation cap counts these. */
+/** Number of orgs this user has created, which is what `MAX_ORGS_PER_USER` counts. */
 export async function countOrgsCreatedBy(userId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
@@ -140,18 +130,27 @@ export async function countOrgsCreatedBy(userId: string): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
+/** Whether `userId` may create another organization (`MAX_ORGS_PER_USER`). Always true without a limit. */
+export async function canCreateOrg(userId: string): Promise<boolean> {
+  const limit = maxOrgsPerUser();
+  if (limit === null) return true;
+  return (await countOrgsCreatedBy(userId)) < limit;
+}
+
 /**
- * Create an org and add the creator as its first member, atomically. Rejects
- * with 403 once the account has created `MAX_ORGS_PER_USER` orgs (anti-abuse;
- * always enforced, independent of `BILLING_ENFORCED`).
+ * Create an org and add the creator as its first member, atomically. Rejects with 403
+ * once the account has created `MAX_ORGS_PER_USER` orgs. With the variable unset an
+ * account may create as many as it likes.
  */
-export async function createOrg(
-  userId: string,
-  input: CreateOrgInput,
-  creatorEmail: string,
-): Promise<Org> {
-  const created = await countOrgsCreatedBy(userId);
-  if (created >= MAX_ORGS_PER_USER) throw new HttpError(403, 'ORG_LIMIT_REACHED');
+export async function createOrg(userId: string, input: CreateOrgInput): Promise<Org> {
+  const limit = maxOrgsPerUser();
+  if (limit !== null && (await countOrgsCreatedBy(userId)) >= limit) {
+    const noun = limit === 1 ? 'organization' : 'organizations';
+    throw new HttpError(403, 'ORG_LIMIT_REACHED', {
+      message: `One account can create up to ${limit} ${noun} on this instance.`,
+      details: { limit },
+    });
+  }
 
   return db.transaction(async (tx) => {
     const [org] = await tx
@@ -161,9 +160,6 @@ export async function createOrg(
         description: input.description ?? null,
         website: input.website ?? null,
         contactEmail: input.contactEmail ?? null,
-        // Default the Pro billing contact to the creator; an admin can change it, and
-        // checkout sub-addresses it if another org already uses the same address.
-        billingEmail: creatorEmail,
         createdByUserId: userId,
       })
       .returning();
@@ -197,7 +193,7 @@ export async function findProjectForMember(
   userId: string,
 ): Promise<Project | null> {
   // Resolve the owning org from the control-side routing stub, gate on membership, then
-  // load the rich project row from the org's data DB (the tenant DB under BYOC).
+  // load the rich project row from the org's data handle.
   const orgId = await resolveOrgForProject(projectId);
   if (!orgId) return null;
   const m = await getMembership(userId, orgId);

@@ -11,7 +11,7 @@ const createOrgRoute = createRoute({
   path: '/v1/orgs',
   operationId: 'createOrg',
   tags: ['orgs'],
-  summary: 'Create an organization (the creator becomes its owner)',
+  summary: 'Create an organization (the creator becomes its first admin)',
   middleware: [requireAuth] as const,
   request: { body: { content: { 'application/json': { schema: CreateOrgBody } } } },
   responses: {
@@ -32,7 +32,6 @@ export function registerCreateOrg(app: OpenAPIHono<AppEnv>): void {
         website: blankToNull(body.website),
         contactEmail: blankToNull(body.contactEmail),
       },
-      c.get('user').email,
     );
     // The creator is seeded as admin (services/org.ts).
     c.get('log').info({ event: 'org.created', orgId: org.id, userId: c.get('user').id }, 'organization created');

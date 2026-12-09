@@ -54,10 +54,6 @@ const acceptRoute = createRoute({
       content: { 'application/json': { schema: ApiErrorSchema } },
       description: 'Not authenticated',
     },
-    402: {
-      content: { 'application/json': { schema: ApiErrorSchema } },
-      description: 'Free plan seat limit reached',
-    },
     403: {
       content: { 'application/json': { schema: ApiErrorSchema } },
       description: 'Email mismatch',

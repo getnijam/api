@@ -22,9 +22,8 @@ export interface FeedbackContext {
 }
 
 /**
- * Product feedback from inside the dashboard. Control-plane only: this is feedback
- * about Nijam, not a customer's test data, so it never routes through getDataDb and
- * has no tenant-schema twin.
+ * Product feedback from inside the dashboard: feedback about Nijam itself, not test
+ * data. It stays on the instance it was written on.
  */
 export const feedback = pgTable(
   'feedback',

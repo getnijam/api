@@ -41,6 +41,8 @@ export const SignupBody = z
     email: z.string().email(),
     password: z.string().min(8).max(128),
     name: z.string().min(1).max(80).optional(),
+    /** The token from an invitation link. Lets an invited person register when sign-up is turned off. */
+    inviteToken: z.string().min(1).max(256).optional(),
   })
   .openapi('SignupBody');
 
@@ -251,17 +253,3 @@ export const MyInvitationsResponse = z
 export const AcceptMyInvitationResponse = z
   .object({ orgId: z.string().uuid(), orgName: z.string() })
   .openapi('AcceptMyInvitationResponse');
-
-// ── Orgs the current user can self-join by verified email domain ──────────────────
-
-const JoinableOrg = z.object({
-  orgId: z.string().uuid(),
-  orgName: z.string(),
-  /** The verified email domain that makes the user eligible. */
-  domain: z.string(),
-});
-
-/** Orgs whose verified auto-join domain matches the user's verified email. */
-export const JoinableOrgsResponse = z
-  .object({ organizations: z.array(JoinableOrg) })
-  .openapi('JoinableOrgsResponse');

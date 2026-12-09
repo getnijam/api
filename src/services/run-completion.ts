@@ -20,7 +20,7 @@ export async function completeRunFromExecutions(
   run: Run & { project: Project },
   finishedAt: Date,
 ): Promise<{ completed: boolean }> {
-  // Run + executions live in the org's data DB (the tenant DB under BYOC).
+  // Run + executions are read through the org's data handle.
   const dataDb = await getDataDb(run.project.orgId);
   const executions = await dataDb.query.testExecutions.findMany({
     where: eq(testExecutions.runId, run.id),

@@ -16,7 +16,7 @@ type CreateSessionOptions = {
    * write guard can recognize the session.
    */
   impersonatedBy?: string;
-  /** Overrides the 30-day default (impersonation uses a 1-hour session). */
+  /** Overrides the 30-day default (impersonation uses a 15-minute session). */
   ttlSeconds?: number;
   /** Runs the insert inside an existing transaction instead of on the pool. */
   tx?: DbTx;

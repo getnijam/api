@@ -9,7 +9,6 @@ import { registerForgotPassword } from './forgot-password.js';
 import { registerResetPassword } from './reset-password.js';
 import { registerOAuthRoutes } from './oauth.js';
 import { registerSsoRoutes } from './sso.js';
-import { registerSsoDiscovery } from './sso-discovery.js';
 import { registerOAuthAccounts } from './oauth-accounts.js';
 import { registerUpdatePassword } from './update-password.js';
 import { registerMe } from './me.js';
@@ -27,7 +26,6 @@ import { registerGetMyDeletability } from './deletability.js';
 import { registerDeleteMe } from './delete-me.js';
 import { registerListMyOrganizations } from './my-organizations.js';
 import { registerMyInvitations } from './my-invitations.js';
-import { registerJoinableOrgs } from './joinable-orgs.js';
 
 /** Register every auth route on the app. */
 export function registerAuthRoutes(app: OpenAPIHono<AppEnv>): void {
@@ -40,7 +38,6 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>): void {
   registerResetPassword(app);
   registerOAuthRoutes(app);
   registerSsoRoutes(app);
-  registerSsoDiscovery(app);
   registerOAuthAccounts(app);
   registerUpdatePassword(app);
   registerMe(app);
@@ -58,5 +55,4 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>): void {
   registerDeleteMe(app);
   registerListMyOrganizations(app);
   registerMyInvitations(app);
-  registerJoinableOrgs(app);
 }

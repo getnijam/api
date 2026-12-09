@@ -1,15 +1,23 @@
-import { Pool } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-serverless';
+import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import * as schema from './schema/index.js';
+import { log } from '../lib/logger.js';
 
 if (!process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL is not set');
 }
 
-// neon-serverless (websocket Pool) is used over neon-http because the auth flow
-// relies on interactive transactions (verify-email), which the http driver lacks.
-// The driver uses Node 22's built-in global WebSocket.
+// node-postgres talks to any Postgres: a container next to the API, a managed
+// database, or Neon through its standard connection string. A pooled client supports
+// the interactive transactions the auth flows rely on (verify-email, invitations).
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+
+// An idle pooled connection can be dropped by the server (restarts, idle timeouts).
+// node-postgres reports that as an 'error' event on the pool, and an unhandled one
+// would crash the process. The pool replaces the connection on the next query.
+pool.on('error', (err) => {
+  log.warn({ event: 'db.pool.error', err }, 'idle database connection dropped');
+});
 
 export const db = drizzle(pool, { schema, casing: 'snake_case' });
 

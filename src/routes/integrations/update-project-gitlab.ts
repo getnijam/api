@@ -38,7 +38,7 @@ export function registerUpdateProjectGitlab(app: OpenAPIHono<AppEnv>): void {
     const body = c.req.valid('json');
 
     // Anti-enumeration: non-members get the project's own 404; non-admin members 403.
-    // Org resolves from the control-side routing stub (project lives in its data DB under BYOC).
+    // Org resolves from the routing stub (project_locations).
     const orgId = await resolveOrgForProject(projectId);
     if (!orgId) return c.json(apiError('PROJECT_NOT_FOUND'), 404);
     const member = await getMembership(c.get('user').id, orgId);

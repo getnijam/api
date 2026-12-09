@@ -2,7 +2,7 @@ import { createRoute } from '@hono/zod-openapi';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { ApiErrorSchema } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/require-auth.js';
-import { listUserOrgs } from '../../services/org.js';
+import { canCreateOrg, listUserOrgs } from '../../services/org.js';
 import type { AppEnv } from '../../lib/types.js';
 import { OrgListResponse, serializeOrgSummary } from './schemas.js';
 
@@ -21,7 +21,8 @@ const listOrgsRoute = createRoute({
 
 export function registerListOrgs(app: OpenAPIHono<AppEnv>): void {
   app.openapi(listOrgsRoute, async (c) => {
-    const rows = await listUserOrgs(c.get('user').id);
-    return c.json({ orgs: rows.map((r) => serializeOrgSummary(r.org, r.role)) }, 200);
+    const userId = c.get('user').id;
+    const [rows, canCreate] = await Promise.all([listUserOrgs(userId), canCreateOrg(userId)]);
+    return c.json({ orgs: rows.map((r) => serializeOrgSummary(r.org, r.role)), canCreate }, 200);
   });
 }

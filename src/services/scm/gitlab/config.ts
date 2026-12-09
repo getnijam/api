@@ -3,6 +3,7 @@ import { getDataDb, resolveOrgForProject } from '../../../db/data-db.js';
 import { gitlabConnections, projectGitlabSettings } from '../../../db/schema/index.js';
 import type { GitlabConnection, ProjectGitlabSetting } from '../../../db/schema/index.js';
 import { HttpError } from '../../../lib/errors.js';
+import { secretEncryptionKey } from '../../../lib/crypto.js';
 
 /**
  * GitLab OAuth app config + the connection/settings reads. Lazy + env-gated like
@@ -31,7 +32,7 @@ export function getGitlabConfig(): GitlabConfig {
   const clientId = process.env.GITLAB_CLIENT_ID;
   const clientSecret = process.env.GITLAB_CLIENT_SECRET;
   // A connection is useless without the key that encrypts its tokens.
-  const encryptionKey = process.env.SECRET_ENCRYPTION_KEY ?? process.env.SLACK_TOKEN_ENCRYPTION_KEY;
+  const encryptionKey = secretEncryptionKey();
   if (!clientId || !clientSecret || !encryptionKey) {
     throw new HttpError(503, 'GITLAB_NOT_CONFIGURED');
   }
@@ -44,13 +45,12 @@ export function gitlabConfigured(): boolean {
   return Boolean(
     process.env.GITLAB_CLIENT_ID &&
       process.env.GITLAB_CLIENT_SECRET &&
-      (process.env.SECRET_ENCRYPTION_KEY ?? process.env.SLACK_TOKEN_ENCRYPTION_KEY),
+      secretEncryptionKey(),
   );
 }
 
-// The connection + per-project settings are testing-operations data (they live in the
-// org's data DB, the tenant DB under BYOC). Org-anchored helpers resolve that data DB
-// internally so callers stay unchanged. See plans/BYOC_PLAN.md.
+// The connection + per-project settings belong to an org. Org-anchored helpers resolve
+// the org's data handle internally, so callers only pass the org.
 
 /** The org's GitLab connection row, or null when not connected. */
 export async function getOrgConnection(orgId: string): Promise<GitlabConnection | null> {

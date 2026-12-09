@@ -24,7 +24,7 @@ import {
   OAuthLinkError,
 } from '../../services/oauth-login.js';
 import { createSession } from '../../services/session.js';
-import { isSsoEnforced } from '../../services/sso-config.js';
+import { isSsoEnforced } from '../../lib/sso.js';
 import { requireAuth } from '../../middleware/require-auth.js';
 import type { OAuthIdentity } from '../../services/oauth/types.js';
 import type { AppEnv } from '../../lib/types.js';
@@ -138,19 +138,15 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
         );
       }
 
-      // SSO is enforced for this email's organization, a social login isn't allowed for
-      // it. The provider already gave us a verified email on an enforced domain, so rather
-      // than dead-ending with an error, forward them straight into the SSO flow: one click
-      // on "Continue with Google/GitHub" still lands them signed in, via the IdP.
-      if (identity.email && (await isSsoEnforced(identity.email))) {
+      // `SSO_ENFORCED`: social sign-in is off. Rather than dead-ending with an error,
+      // forward straight into the single sign-on flow, so a click on "Continue with
+      // Google/GitHub" still ends signed in, through the provider.
+      if (isSsoEnforced()) {
         c.get('log').info(
           { event: 'auth.login.redirect_sso', method: providerParam, reason: 'sso_enforced' },
           'social login forwarded to SSO (enforced)',
         );
-        return c.redirect(
-          `/v1/auth/sso/start?email=${encodeURIComponent(identity.email)}` +
-            `&next=${encodeURIComponent(state.next)}`,
-        );
+        return c.redirect(`/v1/auth/sso/start?next=${encodeURIComponent(state.next)}`);
       }
 
       const user = await resolveOAuthLogin(identity);
@@ -168,10 +164,9 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
       return c.redirect(`${webUrl()}${dest}`);
     } catch (err) {
       if (err instanceof OAuthLoginError || err instanceof OAuthLinkError) {
-        c.get('log').info(
-          { event: 'auth.login.failed', method: providerParam, reason: err.reason },
-          'social login failed',
-        );
+        // A refused sign-up is its own event, so an operator can tell it from a failed sign-in.
+        const event = err.reason === 'signup_disabled' ? 'auth.signup.refused' : 'auth.login.failed';
+        c.get('log').info({ event, method: providerParam, reason: err.reason }, 'social login failed');
         return fail(err.reason);
       }
       Sentry.captureException(err);

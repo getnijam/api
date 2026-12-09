@@ -20,7 +20,7 @@ import type { Project, SecretKey } from '../../db/schema/index.js';
 // Service-check harness for the Better Stack status page. Each check synthetically
 // exercises a subsystem's real end-to-end data path (DB writes/reads + the real
 // crypto) inside a SINGLE transaction that is ALWAYS rolled back, so nothing the
-// check creates is ever persisted, and no email/R2/Polar side effects fire. A check
+// check creates is ever persisted, and no email or storage side effects fire. A check
 // passes only if every step succeeds; the rollback runs whether it passes or fails.
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];

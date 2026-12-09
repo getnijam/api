@@ -12,9 +12,8 @@ import type {
   ProjectGithubSetting,
 } from '../../../db/schema/index.js';
 
-// GitHub installation + per-project settings are testing-operations data (they live
-// in the org's data DB, the tenant DB under BYOC). Org-anchored helpers resolve that
-// data DB internally so callers stay unchanged. See plans/BYOC_PLAN.md.
+// GitHub installation + per-project settings belong to an org. Org-anchored helpers
+// resolve the org's data handle internally, so callers only pass the org.
 
 /** The org's GitHub App installation row, or null when not connected. */
 export async function getOrgInstallation(orgId: string): Promise<GithubInstallation | null> {
@@ -28,9 +27,8 @@ export async function getOrgInstallation(orgId: string): Promise<GithubInstallat
 /**
  * Which org (if any) has claimed a given GitHub installation id. Used by the setup
  * callback to refuse linking an installation already bound to another org (anti
- * cross-tenant hijack). This is a GLOBAL lookup with no org anchor, so it cannot be
- * routed to a single tenant DB; it reads the control-side `github_installation_owners`
- * index (written on connect, removed on disconnect). See plans/BYOC_PLAN.md.
+ * cross-org hijack). This is a GLOBAL lookup with no org anchor; it reads the
+ * `github_installation_owners` index (written on connect, removed on disconnect).
  */
 export async function getInstallationByGithubId(
   installationId: string,

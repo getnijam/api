@@ -73,8 +73,7 @@ async function projectsForKey(key: SecretKey): Promise<Project[]> {
 
 /** Projects a session user can read: every project in every org they belong to. */
 async function projectsForUser(userId: string): Promise<Project[]> {
-  // Membership resolution stays on the control DB; each org's projects then come
-  // from that org's data DB (which may be its own tenant DB under BYOC).
+  // Resolve the user's orgs first, then load each org's projects.
   const orgs = await listUserOrgs(userId);
   if (orgs.length === 0) return [];
   const perOrg = await Promise.all(

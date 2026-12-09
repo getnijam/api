@@ -9,9 +9,9 @@ import type { AppEnv } from '../lib/types.js';
  * Impersonation exists to reproduce bugs, not to act on a customer's behalf. This
  * guard is applied to everything that is irreversible, identity-changing, or mints a
  * credential: password / email / 2FA / avatar changes, account and org deletion,
- * member and invitation changes, secret-key creation and deletion, billing, and the
- * BYOC / SSO / domain configuration. Reads and ordinary product writes are untouched,
- * so the impersonated experience is still the real one.
+ * member and invitation changes, and secret-key creation and deletion. Reads and
+ * ordinary product writes are untouched, so the impersonated experience is still the
+ * real one.
  */
 export const blockImpersonation = createMiddleware<AppEnv>(async (c, next) => {
   if (c.get('session').impersonatedBy) {

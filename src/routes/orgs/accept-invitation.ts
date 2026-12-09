@@ -19,7 +19,6 @@ const acceptInvitationRoute = createRoute({
     200: { content: { 'application/json': { schema: AcceptInviteResponse } }, description: 'Joined' },
     400: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Expired' },
     401: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not authenticated' },
-    402: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Free plan seat limit reached' },
     403: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Email mismatch' },
     404: { content: { 'application/json': { schema: ApiErrorSchema } }, description: 'Not found' },
   },
