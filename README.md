@@ -94,4 +94,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The license covers the code, not the Nijam name or logo: see [TRADEMARKS.md](TRADEMARKS.md).
